@@ -36,7 +36,7 @@ const blockedTags = ["Hentai", "Ecchi", "Yaoi", "Yuri", "Adult"];
 
 // Rota para Animes
 router.get('/animes', cacheMiddleware(TWELVE_HOURS), async (req, res) => {
-  const { filtro, genero, ano, formato, fonte, status, safeSearch, includeAdult, temporada, dublado } = req.query;
+  const { filtro, genero, ano, formato, fonte, status, safeSearch, includeAdult, temporada, dublado, estacao } = req.query;
   const { page, limit, skip } = parsePagination(req.query as { page?: string; limit?: string });
   try {
     const where: Prisma.AnimeWhereInput = {};
@@ -80,6 +80,10 @@ router.get('/animes', cacheMiddleware(TWELVE_HOURS), async (req, res) => {
     const seasonScope = parseAnimeSeasonScope(temporada);
     if (seasonScope) {
       andFilters.push(animeSeasonScopeWhere(seasonScope));
+    }
+    const seasonName = typeof estacao === 'string' ? estacao.toUpperCase() : '';
+    if (['WINTER', 'SPRING', 'SUMMER', 'FALL'].includes(seasonName)) {
+      andFilters.push({ season: seasonName });
     }
     if (dublado === 'true') {
       andFilters.push(ptBrDubWhere);

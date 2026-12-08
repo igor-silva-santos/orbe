@@ -310,6 +310,7 @@ import cron from 'node-cron';
 import { checkInterruptedSyncOnStartup, getSyncStatus } from './syncState';
 import { refreshStaleSteamPrices } from './syncSteam';
 import { checkReleaseDates } from './scheduleChecker';
+import { runDubVerificationJob } from './animeDubbingVerify';
 
 // Agendador para o Detetive Digital (roda todo dia às 3:00, horário de São Paulo)
 cron.schedule('0 3 * * *', () => {
@@ -350,6 +351,12 @@ cron.schedule('0 4 * * *', async () => {
   }
 }, { timezone: 'America/Sao_Paulo' });
 
+// Segunda verificação de dublagem PT-BR (AniList + Crunchyroll), em lotes a cada 2 horas
+cron.schedule('20 */2 * * *', () => {
+  logger.info('Executando verificação agendada de dublagem PT-BR...');
+  void runDubVerificationJob().catch((error) => logger.error(`Verificação de dublagem falhou: ${error}`));
+}, { timezone: 'America/Sao_Paulo' });
+
 // Renovação diária da inscrição de webhooks IGDB (expira periodicamente), horário de São Paulo
 if (isIgdbWebhooksEnabled()) {
   cron.schedule('0 5 * * *', () => {
@@ -363,6 +370,10 @@ const PORT = process.env.PORT || 3001;
 server.listen(PORT, async () => {
   logger.info(`Servidor rodando na porta ${PORT}`);
   await checkInterruptedSyncOnStartup(prisma);
+  // Após o deploy, não espera 2h para começar a confirmar as dublagens.
+  setTimeout(() => {
+    void runDubVerificationJob().catch((error) => logger.error(`Verificação de dublagem falhou: ${error}`));
+  }, 60_000);
   void warmUpDealsCache().then((result) => {
     if (result.updated) {
       logger.info('[deals-cache] Cache pré-aquecido no boot.');

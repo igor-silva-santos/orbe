@@ -155,6 +155,9 @@ model Anime {
   // toda lista/carrossel só pra um badge) — evita cards sempre caindo em "Legendado" porque
   // a query de lista não trouxe os personagens/dubladores.
   dublagemPtBr   Boolean   @default(false)
+  // Última vez que a varredura profunda da AniList conferiu a dublagem. Permite verificar
+  // o catálogo inteiro aos poucos, sem repetir sempre os mesmos animes.
+  dublagemVerificadaEm DateTime?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 

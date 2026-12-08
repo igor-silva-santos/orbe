@@ -3,12 +3,15 @@ import { anilistApi, prisma } from './clients';
 import { logger } from './logger';
 import { ANILIST_EDGE_VOICE_ACTORS_FIELDS, edgesHavePtBrDub, ptBrDubRelationWhere } from './animeDubbing';
 import { getCurrentAnimeSeason } from './animeSeason';
+import { getCacheInvalidationPatterns, invalidateCacheByPatterns } from './cacheInvalidation';
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const CHARACTERS_PER_PAGE = 25;
 /** Quantos usuários diferentes precisam relatar dublagem pela extensão da Crunchyroll. */
 const CRUNCHYROLL_MIN_USERS = 2;
+/** Depois de quanto tempo um anime sem dublagem é conferido de novo na AniList. */
+const RECHECK_AFTER_MS = 14 * 24 * 60 * 60 * 1000;
 
 const DEEP_SCAN_QUERY = `
   query ($id: Int, $page: Int, $perPage: Int) {
@@ -139,7 +142,8 @@ export type VerifyAnimeDubbingResult = {
  * Segunda verificação de dublagem PT-BR, em três camadas — só liga a coluna, nunca desliga:
  * 1. dubladores PT-BR já gravados nos personagens;
  * 2. relatos da extensão da Crunchyroll (vários usuários);
- * 3. varredura profunda dos personagens na AniList.
+ * 3. varredura profunda dos personagens na AniList, começando por quem nunca foi conferido
+ *    e repetindo a conferência dos demais só depois de duas semanas.
  */
 export async function verifyAnimeDubbing(options: VerifyAnimeDubbingOptions = {}): Promise<VerifyAnimeDubbingResult> {
   const scope = options.scope ?? 'recent';
@@ -172,29 +176,32 @@ export async function verifyAnimeDubbing(options: VerifyAnimeDubbingOptions = {}
   }
 
   const current = getCurrentAnimeSeason();
+  const staleBefore = new Date(Date.now() - RECHECK_AFTER_MS);
   const candidates = await prisma.anime.findMany({
     where: {
       dublagemPtBr: false,
-      ...(scope === 'recent'
-        ? {
-            OR: [
-              { season: current.season, seasonYear: current.year },
-              { status: 'RELEASING' },
-            ],
-          }
-        : {}),
+      isAdult: false,
+      AND: [
+        { OR: [{ dublagemVerificadaEm: null }, { dublagemVerificadaEm: { lt: staleBefore } }] },
+        scope === 'recent'
+          ? { OR: [{ season: current.season, seasonYear: current.year }, { status: 'RELEASING' }] }
+          : {},
+      ],
     },
     select: { anilistId: true, titleRomaji: true },
-    orderBy: { popularity: 'desc' },
+    orderBy: [{ dublagemVerificadaEm: { sort: 'asc', nulls: 'first' } }, { popularity: 'desc' }],
     take: limit,
   });
 
   for (const candidate of candidates) {
     try {
       result.scanned += 1;
-      const hasDub = await scanAniListForPtBrDub(candidate.anilistId, { maxPages: options.maxPages });
+      const hasDub = await scanAniListForPtBrDub(candidate.anilistId, { maxPages: options.maxPages ?? 4 });
+      await prisma.anime.update({
+        where: { anilistId: candidate.anilistId },
+        data: { dublagemVerificadaEm: new Date(), ...(hasDub ? { dublagemPtBr: true } : {}) },
+      });
       if (hasDub) {
-        await prisma.anime.update({ where: { anilistId: candidate.anilistId }, data: { dublagemPtBr: true } });
         result.fromAniList += 1;
         logger.info(`🎙️ Dublagem PT-BR confirmada na varredura: [${candidate.anilistId}] ${candidate.titleRomaji}`);
       }
@@ -206,9 +213,40 @@ export async function verifyAnimeDubbing(options: VerifyAnimeDubbingOptions = {}
   }
 
   logger.info(
-    `Verificação de dublagem PT-BR: +${result.fromRelations} por dubladores gravados, ` +
+    `Verificação de dublagem PT-BR (${scope}): +${result.fromRelations} por dubladores gravados, ` +
       `+${result.fromCrunchyroll} pela Crunchyroll, +${result.fromAniList} na varredura da AniList ` +
       `(${result.scanned} consultados, ${result.scanErrors} erros).`,
   );
   return result;
+}
+
+let verificationRunning = false;
+
+/**
+ * Rodada completa para o agendador: temporada atual primeiro, depois um lote do catálogo.
+ * Se algo novo foi marcado como dublado, limpa o cache das listas de animes.
+ */
+export async function runDubVerificationJob(): Promise<VerifyAnimeDubbingResult | null> {
+  if (verificationRunning) {
+    logger.info('Verificação de dublagem já em andamento; rodada ignorada.');
+    return null;
+  }
+  verificationRunning = true;
+  try {
+    const recent = await verifyAnimeDubbing({ scope: 'recent', limit: 120 });
+    const all = await verifyAnimeDubbing({ scope: 'all', limit: 120 });
+    const total: VerifyAnimeDubbingResult = {
+      fromRelations: recent.fromRelations + all.fromRelations,
+      fromCrunchyroll: recent.fromCrunchyroll + all.fromCrunchyroll,
+      fromAniList: recent.fromAniList + all.fromAniList,
+      scanned: recent.scanned + all.scanned,
+      scanErrors: recent.scanErrors + all.scanErrors,
+    };
+    if (total.fromRelations + total.fromCrunchyroll + total.fromAniList > 0) {
+      await invalidateCacheByPatterns(getCacheInvalidationPatterns('animes'));
+    }
+    return total;
+  } finally {
+    verificationRunning = false;
+  }
 }
