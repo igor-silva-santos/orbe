@@ -59,7 +59,7 @@ export const realApi = {
   getFilmeFilters: orbeNerdApi.getFilmeFilters,
 
   // Series
-  getSeries: async (params: { filtro?: string; genero?: string; page?: number; limit?: number; ano?: string; mes?: string; status?: string; plataforma?: string; situacao?: string; dublado?: string }): Promise<{ results: Serie[]; total_pages: number; total_results: number }> => {
+  getSeries: async (params: { filtro?: string; genero?: string; page?: number; limit?: number; ano?: string; mes?: string; status?: string; plataforma?: string; situacao?: string; dublado?: string }): Promise<{ results: Serie[]; total_pages: number; total_results: number; verificando?: boolean }> => {
     try {
       const response = await orbeNerdApi.getSeries(params);
       
@@ -71,7 +71,8 @@ export const realApi = {
       return {
         results: mappedResults,
         total_pages: Math.ceil(response.total / limit),
-        total_results: response.total
+        total_results: response.total,
+        verificando: response.verificando === true,
       };
     } catch (error) {
       console.error('Erro ao buscar séries:', error);

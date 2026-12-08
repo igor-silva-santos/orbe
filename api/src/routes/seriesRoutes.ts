@@ -13,6 +13,7 @@ import { detailsRateLimiter } from '../securityMiddleware';
 import { mapSerieAdminUpdate } from '../adminUpdateMappers';
 import { yearOnlySerieWhere } from '../yearOnlyRelease';
 import { parseSerieSituacao } from '../serieSituacao';
+import { isDubVerificationRunning, kickDubVerification } from '../animeDubbingVerify';
 import {
   TWELVE_HOURS,
   TWENTY_FOUR_HOURS,
@@ -89,6 +90,12 @@ router.get('/series', cacheMiddleware(TWELVE_HOURS), async (req, res) => {
       }),
       prisma.serie.count({ where }),
     ]);
+    if (dublado === 'true') {
+      kickDubVerification();
+      const verificando = isDubVerificationRunning();
+      if (total === 0 || verificando) res.locals.noCache = true;
+      return res.json({ results: series.map(mapSerieToMidia), total, page, limit, verificando });
+    }
     res.json({ results: series.map(mapSerieToMidia), total, page, limit });
   } catch (error) {
     logger.error(`Erro ao buscar séries: ${error}`);
