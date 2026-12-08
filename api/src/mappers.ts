@@ -3,6 +3,7 @@ import { filterGamesForEvent } from './eventGameFilters';
 import { resolveIgdbImageUrl } from './igdbImageUrl';
 import { calendarDateKeyFromValue, isCalendarDateTodayOrFutureBr } from './calendarBr';
 import { pickCarouselAirings } from './animeCarouselAiring';
+import { isPortugueseVoiceActorLanguage } from './animeDubbing';
 
 const TMDB_IMAGE_BASE_URL = 'https://image.tmdb.org/t/p/w500';
 const TMDB_CAROUSEL_POSTER_URL = 'https://image.tmdb.org/t/p/w342';
@@ -511,11 +512,9 @@ export const mapAnimeToMidia = (anime: any) => {
   // `dublagemPtBr` é o campo persistido no sync (funciona mesmo quando a query não incluiu
   // a relação `characters`, como nas rotas de listagem); cai pro cálculo ao vivo só quando
   // o objeto veio direto da AniList sem passar pelo banco (fetch de detalhe on-demand).
-  const hasPtBrDub = anime.dublagemPtBr ?? anime.characters?.some((c: any) =>
-    c.voiceActors?.some((va: any) =>
-      va.dublador?.language?.toUpperCase().includes('PORTUGUESE')
-    )
-  );
+  const hasPtBrDub = Boolean(anime.dublagemPtBr) || Boolean(anime.characters?.some((c: any) =>
+    c.voiceActors?.some((va: any) => isPortugueseVoiceActorLanguage(va.dublador?.language))
+  ));
 
   const nextAiringEpisode = anime.airingSchedule
     ?.filter((schedule: any) => new Date(schedule.airingAt) > new Date())

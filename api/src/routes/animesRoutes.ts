@@ -11,6 +11,14 @@ import { invalidateMediaCaches } from '../cacheInvalidation';
 import { translateAnimeStatusLabel } from '../statusLabels';
 import { detailsRateLimiter } from '../securityMiddleware';
 import { mapAnimeAdminUpdate } from '../adminUpdateMappers';
+import { ptBrDubWhere } from '../animeDubbing';
+import { resolvePtBrDubIds } from '../animeDubbingVerify';
+import {
+  animeSeasonLabel,
+  animeSeasonScopeWhere,
+  getCurrentAnimeSeason,
+  parseAnimeSeasonScope,
+} from '../animeSeason';
 import {
   TWELVE_HOURS,
   TWENTY_FOUR_HOURS,
@@ -28,7 +36,7 @@ const blockedTags = ["Hentai", "Ecchi", "Yaoi", "Yuri", "Adult"];
 
 // Rota para Animes
 router.get('/animes', cacheMiddleware(TWELVE_HOURS), async (req, res) => {
-  const { filtro, genero, ano, formato, fonte, status, safeSearch, includeAdult } = req.query;
+  const { filtro, genero, ano, formato, fonte, status, safeSearch, includeAdult, temporada, dublado } = req.query;
   const { page, limit, skip } = parsePagination(req.query as { page?: string; limit?: string });
   try {
     const where: Prisma.AnimeWhereInput = {};
@@ -68,6 +76,18 @@ router.get('/animes', cacheMiddleware(TWELVE_HOURS), async (req, res) => {
       };
     }
 
+    const andFilters: Prisma.AnimeWhereInput[] = [];
+    const seasonScope = parseAnimeSeasonScope(temporada);
+    if (seasonScope) {
+      andFilters.push(animeSeasonScopeWhere(seasonScope));
+    }
+    if (dublado === 'true') {
+      andFilters.push(ptBrDubWhere);
+    }
+    if (andFilters.length > 0) {
+      where.AND = andFilters;
+    }
+
     const orderBy: Prisma.AnimeOrderByWithRelationInput = filtro === 'populares' ? { popularity: 'desc' } : { titleRomaji: 'asc' };
 
     const [animes, total] = await Promise.all([
@@ -80,7 +100,12 @@ router.get('/animes', cacheMiddleware(TWELVE_HOURS), async (req, res) => {
       }),
       prisma.anime.count({ where }),
     ]);
-    res.json({ results: animes.map(mapAnimeToMidia), total, page, limit });
+    const dubbedIds = await resolvePtBrDubIds(animes);
+    const results = animes.map((anime) => ({
+      ...mapAnimeToMidia(anime),
+      dublagem_info: dubbedIds.has(anime.anilistId),
+    }));
+    res.json({ results, total, page, limit });
   } catch (error) {
     logger.error(`Erro ao buscar animes: ${error}`);
     res.status(500).json({ error: 'Erro ao buscar animes.' });
@@ -143,7 +168,14 @@ router.get('/animes/filtros', cacheMiddleware(TWENTY_FOUR_HOURS), async (req, re
     const sources = await prisma.anime.findMany({ where: { source: { not: null } }, distinct: ['source'], select: { source: true } });
     const statuses = await prisma.anime.findMany({ where: { status: { not: null } }, distinct: ['status'], select: { status: true } });
 
+    const currentSeason = getCurrentAnimeSeason();
+
     res.json({
+      temporadaAtual: {
+        season: currentSeason.season,
+        year: currentSeason.year,
+        label: animeSeasonLabel(currentSeason),
+      },
       genres: genres.map(g => g.name),
       years: years.map(y => y.seasonYear).filter(Boolean),
       formats: formats.map(f => f.format).filter(Boolean),
