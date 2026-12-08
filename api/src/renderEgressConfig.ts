@@ -65,7 +65,7 @@ export function isSyncKeepAliveEnabled(): boolean {
   return !parseEnvBool(process.env.DISABLE_SYNC_KEEPALIVE, false);
 }
 
-/** Cron que confere dublagem PT-BR na AniList (consome egress; no modo econômico roda menos). */
+/** Cron que confere dublagem PT-BR na AniList. As respostas da AniList entram no servidor (não contam como egress de saída). */
 export function isDubVerificationCronEnabled(): boolean {
   return !parseEnvBool(process.env.DISABLE_DUB_VERIFICATION_CRON, false);
 }
@@ -73,12 +73,12 @@ export function isDubVerificationCronEnabled(): boolean {
 export function dubVerificationCronSchedule(): string {
   const custom = process.env.DUB_VERIFICATION_CRON_SCHEDULE?.trim();
   if (custom) return custom;
-  return egressSaverDefault() ? '20 */8 * * *' : '20 */2 * * *';
+  return egressSaverDefault() ? '20 */4 * * *' : '20 */2 * * *';
 }
 
 /** Quantos animes cada fase (temporada atual / catálogo) consulta por rodada. */
 export function dubVerificationBatchSize(): number {
   const custom = Number(process.env.DUB_VERIFICATION_BATCH_SIZE);
   if (Number.isFinite(custom) && custom > 0) return Math.floor(custom);
-  return egressSaverDefault() ? 40 : 120;
+  return egressSaverDefault() ? 100 : 120;
 }

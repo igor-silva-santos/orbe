@@ -319,6 +319,7 @@ import { checkInterruptedSyncOnStartup, getSyncStatus } from './syncState';
 import { refreshStaleSteamPrices } from './syncSteam';
 import { checkReleaseDates } from './scheduleChecker';
 import { runDubVerificationJob } from './animeDubbingVerify';
+import { ensureRuntimeSchema } from './runtimeSchema';
 import {
   dealsWarmupCronSchedule,
   isDealsWarmupCronEnabled,
@@ -423,7 +424,7 @@ if (isIgdbWebhooksEnabled()) {
 
 const PORT = process.env.PORT || 3001;
 
-server.listen(PORT, async () => {
+const startServer = () => server.listen(PORT, async () => {
   logger.info(`Servidor rodando na porta ${PORT}`);
   await checkInterruptedSyncOnStartup(prisma);
   // Após o deploy, não espera 2h para começar a confirmar as dublagens.
@@ -436,6 +437,9 @@ server.listen(PORT, async () => {
     }
   });
 });
+
+// Garante as colunas novas antes de aceitar tráfego (ver runtimeSchema.ts).
+void ensureRuntimeSchema().finally(startServer);
 
 // Desligamento gracioso: o Render manda SIGTERM ao reiniciar/redeployar o serviço. Sem isso,
 // requests em voo são cortados, o Prisma não desconecta, e um sync em andamento some deixando

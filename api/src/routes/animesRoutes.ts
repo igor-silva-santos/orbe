@@ -12,7 +12,7 @@ import { translateAnimeStatusLabel } from '../statusLabels';
 import { detailsRateLimiter } from '../securityMiddleware';
 import { mapAnimeAdminUpdate } from '../adminUpdateMappers';
 import { ptBrDubWhere } from '../animeDubbing';
-import { resolvePtBrDubIds } from '../animeDubbingVerify';
+import { isDubVerificationRunning, kickDubVerification, resolvePtBrDubIds } from '../animeDubbingVerify';
 import {
   animeSeasonLabel,
   animeSeasonScopeWhere,
@@ -109,6 +109,13 @@ router.get('/animes', cacheMiddleware(TWELVE_HOURS), async (req, res) => {
       ...mapAnimeToMidia(anime),
       dublagem_info: dubbedIds.has(anime.anilistId),
     }));
+    if (dublado === 'true') {
+      kickDubVerification();
+      const verificando = isDubVerificationRunning();
+      // Lista dublada vazia ou ainda sendo preenchida não pode ficar presa no cache (Redis nem CDN).
+      if (total === 0 || verificando) res.locals.noCache = true;
+      return res.json({ results, total, page, limit, verificando });
+    }
     res.json({ results, total, page, limit });
   } catch (error) {
     logger.error(`Erro ao buscar animes: ${error}`);

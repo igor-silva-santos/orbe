@@ -204,6 +204,9 @@ export async function verifyAnimeDubbing(options: VerifyAnimeDubbingOptions = {}
       });
       if (hasDub) {
         result.fromAniList += 1;
+        if (result.fromAniList % 10 === 0) {
+          await invalidateCacheByPatterns(getCacheInvalidationPatterns('animes'));
+        }
         logger.info(`🎙️ Dublagem PT-BR confirmada na varredura: [${candidate.anilistId}] ${candidate.titleRomaji}`);
       }
     } catch (error: any) {
@@ -222,6 +225,25 @@ export async function verifyAnimeDubbing(options: VerifyAnimeDubbingOptions = {}
 }
 
 let verificationRunning = false;
+let lastKickAt = 0;
+const KICK_MIN_INTERVAL_MS = 20 * 60 * 1000;
+
+export function isDubVerificationRunning(): boolean {
+  return verificationRunning;
+}
+
+/**
+ * Chamada quando alguém abre um filtro de dublagem: se a verificação não está rodando e
+ * não foi disparada há pouco, começa uma rodada em segundo plano. Assim o filtro não depende
+ * só do cron (o plano free dorme e o cron pode não rodar).
+ */
+export function kickDubVerification(): boolean {
+  const now = Date.now();
+  if (verificationRunning || now - lastKickAt < KICK_MIN_INTERVAL_MS) return false;
+  lastKickAt = now;
+  void runDubVerificationJob().catch((error) => logger.error(`Verificação de dublagem falhou: ${error}`));
+  return true;
+}
 
 /**
  * Rodada completa para o agendador: temporada atual primeiro, depois um lote do catálogo.
@@ -235,6 +257,9 @@ export async function runDubVerificationJob(): Promise<VerifyAnimeDubbingResult 
   verificationRunning = true;
   try {
     const recent = await verifyAnimeDubbing({ scope: 'recent', limit: dubVerificationBatchSize() });
+    if (recent.fromRelations + recent.fromCrunchyroll + recent.fromAniList > 0) {
+      await invalidateCacheByPatterns(getCacheInvalidationPatterns('animes'));
+    }
     const all = await verifyAnimeDubbing({ scope: 'all', limit: dubVerificationBatchSize() });
     const total: VerifyAnimeDubbingResult = {
       fromRelations: recent.fromRelations + all.fromRelations,
