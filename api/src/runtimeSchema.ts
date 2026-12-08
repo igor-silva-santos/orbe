@@ -9,6 +9,10 @@ import { logger } from './logger';
  */
 export const RUNTIME_SCHEMA_STATEMENTS: string[] = [
   'ALTER TABLE "Anime" ADD COLUMN IF NOT EXISTS "dublagemVerificadaEm" TIMESTAMP(3)',
+  'ALTER TABLE "Serie" ADD COLUMN IF NOT EXISTS "anilistId" INTEGER',
+  'ALTER TABLE "Serie" ADD COLUMN IF NOT EXISTS "dublagemPtBr" BOOLEAN NOT NULL DEFAULT false',
+  'ALTER TABLE "Serie" ADD COLUMN IF NOT EXISTS "dublagemVerificadaEm" TIMESTAMP(3)',
+  'CREATE INDEX IF NOT EXISTS "Serie_dublagemPtBr_idx" ON "Serie"("dublagemPtBr")',
 ];
 
 export async function ensureRuntimeSchema(timeoutMs = 20_000): Promise<void> {
