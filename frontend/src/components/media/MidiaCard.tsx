@@ -165,8 +165,12 @@ const MidiaCard = React.memo(React.forwardRef<HTMLDivElement, MidiaCardProps>((
     ? resolveAnimeProgress((midia as { status_raw?: string }).status_raw)
     : null;
   const resolvedCardStatus = resolveCardStatus(type, midia, { isNewEpisode });
-  // "Em andamento" já diz o mesmo que "EM EXIBIÇÃO"; mostra só um dos dois.
-  const cardStatus = animeProgress && resolvedCardStatus?.variant === 'em_exibicao' ? null : resolvedCardStatus;
+  // Na aba Animes o selo de situação já diz se está em exibição, e os logos das plataformas
+  // já dizem onde assistir; "EM EXIBIÇÃO" e "NO STREAMING" só repetiriam isso.
+  const cardStatus =
+    animeProgress && (resolvedCardStatus?.variant === 'em_exibicao' || resolvedCardStatus?.variant === 'streaming')
+      ? null
+      : resolvedCardStatus;
   const platformItems = type === 'jogo' ? platforms : providers;
   const listHighlight =
     isAuthenticated ? getListHighlight(userInteraction?.status) : null;
