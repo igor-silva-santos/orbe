@@ -1,1 +1,1 @@
-ALTER TABLE "Anime" ADD COLUMN "dublagemVerificadaEm" TIMESTAMP(3);
+ALTER TABLE "Anime" ADD COLUMN IF NOT EXISTS "dublagemVerificadaEm" TIMESTAMP(3);
