@@ -102,3 +102,4 @@ api/TMDB_API_ANALYSIS.md
 api/data/avatars/
 !.env.example
 !**/.env.example
+frontend/playwright-report.json

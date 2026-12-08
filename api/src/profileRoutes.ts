@@ -5,7 +5,9 @@ import { Prisma } from '@prisma/client';
 import { prisma } from './clients';
 import { logger } from './logger';
 import { authMiddleware, type AuthRequest } from './authMiddleware';
-import { isStringWithMaxLength } from './validation';
+import { isStringWithMaxLength, isValidHttpUrl } from './validation';
+import { AccountDeletionError, deleteUserAccount } from './deleteUserAccount';
+import { ensureUserAdminFromEnv } from './adminFromEnv';
 import { mergeHomeLayout, parseHomeLayout, readHomeLayout } from './homeLayout';
 import {
   asAvatarBuffer,
@@ -22,13 +24,17 @@ import {
 const router = Router();
 
 const MAX_NOME_LENGTH = 100;
+const MAX_BIO_LENGTH = 1000;
+const MAX_AVATAR_LENGTH = 2000;
 
 const profileSelect = {
   id: true,
   email: true,
   nome: true,
+  bio: true,
   avatar: true,
   preferencias: true,
+  perfil_publico: true,
   role: true,
   data_criacao: true,
 } as const;
@@ -37,8 +43,10 @@ type ProfileRow = {
   id: number;
   email: string;
   nome: string | null;
+  bio: string | null;
   avatar: string | null;
   preferencias: Prisma.JsonValue;
+  perfil_publico: boolean;
   role: string;
   data_criacao: Date;
 };
@@ -48,10 +56,12 @@ function toProfileDto(user: ProfileRow) {
     id: user.id,
     email: user.email,
     nome: user.nome,
+    bio: user.bio,
     avatar: user.avatar,
     avatarUrl: resolveAvatarUrl(user.avatar),
     homeLayout: readHomeLayout(user.preferencias),
     preferencias: user.preferencias,
+    perfil_publico: user.perfil_publico,
     role: user.role,
     data_criacao: user.data_criacao,
   };
@@ -102,7 +112,8 @@ router.get('/me', authMiddleware, async (req: AuthRequest, res: Response) => {
       select: profileSelect,
     });
     if (!user) return res.status(404).json({ error: 'Usuário não encontrado.' });
-    res.json(toProfileDto(user));
+    const effective = await ensureUserAdminFromEnv(prisma, user);
+    res.json(toProfileDto(effective));
   } catch (error) {
     logger.error(`Erro ao buscar perfil ID ${userId}:`, error);
     res.status(500).json({ error: 'Erro ao buscar perfil.' });
@@ -113,16 +124,36 @@ router.patch('/me', authMiddleware, async (req: AuthRequest, res: Response) => {
   const userId = req.user?.userId;
   if (!userId) return res.status(401).json({ error: 'Token não fornecido.' });
 
-  const body = (req.body ?? {}) as { nome?: unknown; homeLayout?: unknown };
-  const { nome, homeLayout } = body;
+  const body = (req.body ?? {}) as {
+    nome?: unknown;
+    bio?: unknown;
+    avatar?: unknown;
+    preferencias?: unknown;
+    perfil_publico?: unknown;
+    homeLayout?: unknown;
+  };
 
-  if (nome !== undefined && !isStringWithMaxLength(nome, MAX_NOME_LENGTH)) {
+  if (body.nome !== undefined && !isStringWithMaxLength(body.nome, MAX_NOME_LENGTH)) {
     return res.status(400).json({ error: `nome excede o limite de ${MAX_NOME_LENGTH} caracteres.` });
+  }
+  if (body.bio !== undefined && body.bio !== null && !isStringWithMaxLength(body.bio, MAX_BIO_LENGTH)) {
+    return res.status(400).json({ error: `bio excede o limite de ${MAX_BIO_LENGTH} caracteres.` });
+  }
+  if (
+    body.avatar !== undefined &&
+    body.avatar !== null &&
+    body.avatar !== '' &&
+    (!isStringWithMaxLength(body.avatar, MAX_AVATAR_LENGTH) || !isValidHttpUrl(body.avatar))
+  ) {
+    return res.status(400).json({ error: 'avatar deve ser uma URL http(s) válida.' });
+  }
+  if (body.perfil_publico !== undefined && body.perfil_publico !== null && typeof body.perfil_publico !== 'boolean') {
+    return res.status(400).json({ error: 'perfil_publico deve ser um booleano.' });
   }
 
   let parsedLayout: ReturnType<typeof parseHomeLayout> = null;
-  if (homeLayout !== undefined) {
-    parsedLayout = parseHomeLayout(homeLayout);
+  if (body.homeLayout !== undefined) {
+    parsedLayout = parseHomeLayout(body.homeLayout);
     if (parsedLayout === null) {
       return res.status(400).json({ error: 'A ordem dos carrosséis da tela inicial é inválida.' });
     }
@@ -136,10 +167,17 @@ router.patch('/me', authMiddleware, async (req: AuthRequest, res: Response) => {
     if (!current) return res.status(404).json({ error: 'Usuário não encontrado.' });
 
     const data: Prisma.UserUpdateInput = {};
-    if (nome !== undefined) data.nome = nome;
-    // `[]` também entra: a pessoa tirou todos os carrosséis.
-    if (parsedLayout !== null) {
+    if (body.nome !== undefined) data.nome = body.nome as string;
+    if (body.bio !== undefined) data.bio = (body.bio as string | null) ?? null;
+    if (body.avatar !== undefined) data.avatar = (body.avatar as string | null) ?? null;
+    if (typeof body.perfil_publico === 'boolean') data.perfil_publico = body.perfil_publico;
+
+    if (body.preferencias !== undefined && parsedLayout !== null) {
+      data.preferencias = mergeHomeLayout(body.preferencias, parsedLayout) as Prisma.InputJsonValue;
+    } else if (parsedLayout !== null) {
       data.preferencias = mergeHomeLayout(current.preferencias, parsedLayout) as Prisma.InputJsonValue;
+    } else if (body.preferencias !== undefined) {
+      data.preferencias = body.preferencias as Prisma.InputJsonValue;
     }
 
     const updated = await prisma.user.update({
@@ -147,7 +185,8 @@ router.patch('/me', authMiddleware, async (req: AuthRequest, res: Response) => {
       data,
       select: profileSelect,
     });
-    res.json(toProfileDto(updated));
+    const effective = await ensureUserAdminFromEnv(prisma, updated);
+    res.json(toProfileDto(effective));
   } catch (error) {
     logger.error(`Erro ao atualizar perfil ID ${userId}:`, error);
     res.status(500).json({ error: 'Erro ao atualizar perfil.' });
@@ -185,7 +224,8 @@ router.post('/me/avatar', authMiddleware, avatarUploadLimiter, readAvatarBody, a
       data: { avatar: stored.ref },
       select: profileSelect,
     });
-    res.json(toProfileDto(updated));
+    const effective = await ensureUserAdminFromEnv(prisma, updated);
+    res.json(toProfileDto(effective));
   } catch (error) {
     if (error instanceof AvatarStorageError) {
       return res.status(502).json({ error: error.message });
@@ -212,10 +252,31 @@ router.delete('/me/avatar', authMiddleware, async (req: AuthRequest, res: Respon
       data: { avatar: null },
       select: profileSelect,
     });
-    res.json(toProfileDto(updated));
+    const effective = await ensureUserAdminFromEnv(prisma, updated);
+    res.json(toProfileDto(effective));
   } catch (error) {
     logger.error(`Erro ao remover avatar do usuário ${userId}:`, error);
     res.status(500).json({ error: 'Não foi possível remover a foto.' });
+  }
+});
+
+router.delete('/me', authMiddleware, async (req: AuthRequest, res: Response) => {
+  const userId = req.user?.userId;
+  const { password } = req.body ?? {};
+
+  if (!userId) {
+    return res.status(401).json({ error: 'Não autenticado.' });
+  }
+
+  try {
+    await deleteUserAccount(userId, password);
+    return res.status(204).send();
+  } catch (error) {
+    if (error instanceof AccountDeletionError) {
+      return res.status(error.status).json({ error: error.message });
+    }
+    logger.error(`Erro ao excluir conta ID ${userId}:`, error);
+    return res.status(500).json({ error: 'Erro ao excluir conta.' });
   }
 });
 

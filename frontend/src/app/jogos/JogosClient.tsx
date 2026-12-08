@@ -70,32 +70,6 @@ export default function JogosClient({ initialData }: JogosClientProps) {
     <div className="container mx-auto px-3 sm:px-4 py-6 md:py-8">
       <PageHeader title="Jogos" description="Explore o vasto universo dos games, dos indies aos blockbusters." />
 
-      {resumo && resumo.proximos.jogos.length > 0 && (
-        <CollapsibleSection id="jogos-o-que-vem-ai" title="O que vem aí" icon={Sparkles} className="mb-8">
-          <HorizontalMediaRow
-            items={resumo.proximos.jogos}
-            type="jogo"
-            userInteractions={userInteractions}
-            onInteraction={handleInteraction}
-          />
-        </CollapsibleSection>
-      )}
-
-      {resumo && resumo.destaques_recentes.eventos.length > 0 && (
-        <CollapsibleSection id="jogos-eventos-recentes" title="Eventos recentes" icon={Gamepad2} className="mb-8">
-          <div className="space-y-6">
-            {resumo.destaques_recentes.eventos.map((evento) => (
-              <GameEventCard
-                key={`recent-${evento.id}`}
-                evento={evento}
-                userInteractions={userInteractions}
-                onInteraction={handleInteraction}
-              />
-            ))}
-          </div>
-        </CollapsibleSection>
-      )}
-
       <FilterPanel activeCount={activeCount} onClear={clearFilters}>
         <FilterSelect label="Gênero" value={genre} onChange={setGenre} allLabel="Todos os gêneros" options={toOptions(genres)} />
         <FilterSelect label="Ano" value={year} onChange={setYear} allLabel="Todos os anos" options={toOptions(years)} />
@@ -121,6 +95,32 @@ export default function JogosClient({ initialData }: JogosClientProps) {
         </>
       ) : (
         <EmptyResults title="Nenhum jogo encontrado" onClear={activeCount > 0 ? clearFilters : undefined} />
+      )}
+
+      {resumo && resumo.proximos.jogos.length > 0 && (
+        <CollapsibleSection id="jogos-o-que-vem-ai" title="O que vem aí" icon={Sparkles} className="mb-8 mt-10">
+          <HorizontalMediaRow
+            items={resumo.proximos.jogos}
+            type="jogo"
+            userInteractions={userInteractions}
+            onInteraction={handleInteraction}
+          />
+        </CollapsibleSection>
+      )}
+
+      {resumo && resumo.destaques_recentes.eventos.length > 0 && (
+        <CollapsibleSection id="jogos-eventos-recentes" title="Eventos recentes" icon={Gamepad2} className="mb-8">
+          <div className="space-y-6">
+            {resumo.destaques_recentes.eventos.map((evento) => (
+              <GameEventCard
+                key={`recent-${evento.id}`}
+                evento={evento}
+                userInteractions={userInteractions}
+                onInteraction={handleInteraction}
+              />
+            ))}
+          </div>
+        </CollapsibleSection>
       )}
     </div>
   );

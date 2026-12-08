@@ -71,9 +71,12 @@ export function useCatalogPaging<T extends { id: number | string }>({
   useEffect(() => {
     if (skipInitialFetch.current) {
       skipInitialFetch.current = false;
+      // Se o servidor entregou a lista vazia (API fria ou falha no SSR), tenta de novo no navegador.
+      if (initialItems.length === 0 && initialTotal === 0) void reload();
       return;
     }
     void reload();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só o primeiro render usa os valores iniciais
   }, [reload]);
 
   return { items, total, isLoading, isLoadingMore, loadMore, reload };
