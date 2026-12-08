@@ -168,8 +168,8 @@ export const apiClient = {
     return request('PUT', endpoint, { body: data });
   },
 
-  delete: async (endpoint: string) => {
-    return request('DELETE', endpoint);
+  delete: async (endpoint: string, data?: Record<string, unknown>) => {
+    return request('DELETE', endpoint, { body: data });
   },
 };
 
@@ -310,6 +310,10 @@ export const orbeNerdApi = {
     return apiClient.get('/jogos/em-alta');
   },
 
+  getGameRecommendations: async () => {
+    return apiClient.get('/jogos/recomendacoes');
+  },
+
   getHoje: async () => {
     return apiClient.get('/hoje');
   },
@@ -357,8 +361,18 @@ export const orbeNerdApi = {
     }
   },
 
-  updateUserProfile: async (data: { nome?: string; homeLayout?: HomeCarouselId[] }) => {
+  updateUserProfile: async (data: {
+    nome?: string;
+    bio?: string;
+    avatar?: string;
+    perfil_publico?: boolean;
+    homeLayout?: HomeCarouselId[];
+  }) => {
     return apiClient.patch('/users/me', data);
+  },
+
+  deleteAccount: async (password: string) => {
+    return apiClient.delete('/users/me', { password });
   },
 
   uploadAvatar: async (blob: Blob, contentType: string) => {

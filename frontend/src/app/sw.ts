@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 import { defaultCache } from '@serwist/next/worker';
 import type { PrecacheEntry, RuntimeCaching, SerwistGlobalConfig } from 'serwist';
-import { NetworkOnly, Serwist } from 'serwist';
+import { NetworkOnly, Serwist, Strategy, type StrategyHandler } from 'serwist';
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -11,20 +11,52 @@ declare global {
 
 declare const self: ServiceWorkerGlobalScope;
 
-/** Catálogo dinâmico — nunca servir stale do cache do SW (defaultCache guarda /api/* por 24h). */
-const isDynamicCatalogApi = ({ sameOrigin, url }: { sameOrigin: boolean; url: URL }) =>
-  sameOrigin &&
-  (url.pathname === '/api/homepage' ||
-    /^\/api\/(filmes|series|animes|jogos)\/(by-month|by-season)/.test(url.pathname));
+/**
+ * Falha de rede em CDN não deve gerar `Uncaught (in promise) no-response` no console.
+ * Devolve 504 silencioso; o <img> mostra placeholder/quebrado sem derrubar o SW.
+ * A resposta de erro não entra no cache.
+ */
+class GracefulNetwork extends Strategy {
+  async _handle(request: Request, handler: StrategyHandler): Promise<Response> {
+    try {
+      const response = await handler.fetch(request);
+      if (response) return response;
+    } catch {
+      // rede/CDN indisponível
+    }
+    try {
+      const direct = await fetch(request);
+      if (direct) return direct;
+    } catch {
+      // offline total
+    }
+    return new Response(null, { status: 504, statusText: 'Network unavailable' });
+  }
+}
+
+/** Toda GET /api/* na mesma origem — catálogo e auth são dinâmicos (defaultCache cacheava 24h). */
+const isSameOriginApiGet = ({
+  sameOrigin,
+  url,
+  request,
+}: {
+  sameOrigin: boolean;
+  url: URL;
+  request: Request;
+}) => sameOrigin && url.pathname.startsWith('/api/') && request.method === 'GET';
+
+const isMediaCdnImage = ({ url }: { url: URL }) =>
+  url.hostname === 'image.tmdb.org' ||
+  url.hostname === 's4.anilist.co' ||
+  url.hostname === 'images.igdb.com';
 
 /**
- * Três coisas ficam fora do cache do SW de propósito:
+ * Duas coisas ficam fora do SW de propósito:
  * - Navegação do documento. Se o SW responde e a rede falha sem cópia em cache,
  *   o Chrome registra "network error" e `no-response` (visto em /promocoes).
- * - `/api/images/`. O defaultCache guarda `/api/*` por 24h; um 502 no proxy
- *   de capa não pode ficar preso e esconder a imagem que a rede já entrega.
- * - Capas direto na Steam e na GamerPower, se alguma ainda for pedida. O cache
- *   de imagens guarda resposta opaca por 30 dias, inclusive um 403/404.
+ * - Capas de promoção (Steam e GamerPower). O cache de imagens guarda resposta
+ *   opaca por 30 dias, inclusive quando o CDN respondeu 403/404.
+ * Sem rota correspondente, o navegador busca direto.
  */
 const DEAL_POSTER_HOSTS = new Set([
   'www.gamerpower.com',
@@ -52,19 +84,16 @@ function matcherSkipsDealPosters(matcher: RuntimeCaching['matcher']): RuntimeCac
   };
 }
 
-const isPosterProxy = ({ sameOrigin, url }: { sameOrigin: boolean; url: URL }) =>
-  sameOrigin && url.pathname.startsWith('/api/images/');
-
 const runtimeCaching: RuntimeCaching[] = [
   {
-    matcher: isPosterProxy,
+    matcher: isSameOriginApiGet,
     method: 'GET',
     handler: new NetworkOnly(),
   },
   {
-    matcher: isDynamicCatalogApi,
+    matcher: isMediaCdnImage,
     method: 'GET',
-    handler: new NetworkOnly(),
+    handler: new GracefulNetwork(),
   },
   ...defaultCache.map((entry) => ({
     ...entry,

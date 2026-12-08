@@ -68,17 +68,6 @@ export default function SeriesClient({ initialData }: SeriesClientProps) {
     <div className="container mx-auto px-3 sm:px-4 py-6 md:py-8">
       <PageHeader title="Séries" description="Explore um universo de séries, das mais populares aos clássicos." />
 
-      {resumo && resumo.proximos.series.length > 0 && (
-        <CollapsibleSection id="series-o-que-vem-ai" title="O que vem aí" icon={Sparkles} className="mb-8">
-          <HorizontalMediaRow
-            items={resumo.proximos.series}
-            type="serie"
-            userInteractions={userInteractions}
-            onInteraction={handleInteraction}
-          />
-        </CollapsibleSection>
-      )}
-
       <FilterPanel activeCount={activeCount} onClear={clearFilters}>
         <FilterSelect label="Gênero" value={genre} onChange={setGenre} allLabel="Todos os gêneros" options={toOptions(genres, capitalize)} />
         <FilterSelect label="Ano" value={year} onChange={setYear} allLabel="Todos os anos" options={toOptions(years)} />
@@ -104,6 +93,17 @@ export default function SeriesClient({ initialData }: SeriesClientProps) {
         </>
       ) : (
         <EmptyResults title="Nenhuma série encontrada" onClear={activeCount > 0 ? clearFilters : undefined} />
+      )}
+
+      {resumo && resumo.proximos.series.length > 0 && (
+        <CollapsibleSection id="series-o-que-vem-ai" title="O que vem aí" icon={Sparkles} className="mb-8 mt-10">
+          <HorizontalMediaRow
+            items={resumo.proximos.series}
+            type="serie"
+            userInteractions={userInteractions}
+            onInteraction={handleInteraction}
+          />
+        </CollapsibleSection>
       )}
     </div>
   );

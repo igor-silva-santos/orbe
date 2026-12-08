@@ -82,28 +82,6 @@ export default function FilmesClient({ initialData }: FilmesClientProps) {
         description="Descubra os melhores filmes em cartaz, lançamentos e clássicos do cinema"
       />
 
-      {resumo && resumo.proximos.filmes.length > 0 && (
-        <CollapsibleSection id="filmes-o-que-vem-ai" title="O que vem aí" icon={Sparkles} className="mb-8">
-          <HorizontalMediaRow
-            items={resumo.proximos.filmes}
-            type="filme"
-            userInteractions={userInteractions}
-            onInteraction={handleInteraction}
-          />
-        </CollapsibleSection>
-      )}
-
-      {resumo && resumo.destaques_recentes.filmes.length > 0 && (
-        <CollapsibleSection id="filmes-em-cartaz-destaque" title="Em cartaz" icon={Clapperboard} className="mb-8">
-          <HorizontalMediaRow
-            items={resumo.destaques_recentes.filmes}
-            type="filme"
-            userInteractions={userInteractions}
-            onInteraction={handleInteraction}
-          />
-        </CollapsibleSection>
-      )}
-
       <FilterPanel
         activeCount={countActive(genre, year, month, status, platform)}
         onClear={clearFilters}
@@ -135,6 +113,28 @@ export default function FilmesClient({ initialData }: FilmesClientProps) {
         </>
       ) : (
         <EmptyResults title="Nenhum filme encontrado" onClear={countActive(genre, year, month, status, platform) > 0 ? clearFilters : undefined} />
+      )}
+
+      {resumo && resumo.proximos.filmes.length > 0 && (
+        <CollapsibleSection id="filmes-o-que-vem-ai" title="O que vem aí" icon={Sparkles} className="mb-8 mt-10">
+          <HorizontalMediaRow
+            items={resumo.proximos.filmes}
+            type="filme"
+            userInteractions={userInteractions}
+            onInteraction={handleInteraction}
+          />
+        </CollapsibleSection>
+      )}
+
+      {resumo && resumo.destaques_recentes.filmes.length > 0 && (
+        <CollapsibleSection id="filmes-em-cartaz-destaque" title="Em cartaz" icon={Clapperboard} className="mb-8">
+          <HorizontalMediaRow
+            items={resumo.destaques_recentes.filmes}
+            type="filme"
+            userInteractions={userInteractions}
+            onInteraction={handleInteraction}
+          />
+        </CollapsibleSection>
       )}
     </div>
   );

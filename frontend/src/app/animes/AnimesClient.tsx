@@ -95,17 +95,6 @@ export default function AnimesClient({ initialData }: AnimesClientProps) {
     <div className="container mx-auto px-3 sm:px-4 py-6 md:py-8">
       <PageHeader title="Animes" description="Navegue pelo universo dos animes, das últimas temporadas aos clássicos." />
 
-      {resumo && resumo.proximos.animes.length > 0 && (
-        <CollapsibleSection id="animes-o-que-vem-ai" title="O que vem aí" icon={Sparkles} className="mb-8">
-          <HorizontalMediaRow
-            items={resumo.proximos.animes}
-            type="anime"
-            userInteractions={userInteractions}
-            onInteraction={handleInteraction}
-          />
-        </CollapsibleSection>
-      )}
-
       <FilterPanel
         activeCount={activeCount}
         onClear={clearFilters}
@@ -175,6 +164,17 @@ export default function AnimesClient({ initialData }: AnimesClientProps) {
             ? 'Ainda não há animes dublados confirmados com esses filtros. A conferência de dublagens roda sozinha em lotes; tente de novo mais tarde ou afrouxe os filtros.'
             : 'Tente ajustar os filtros para encontrar mais resultados.'}
         </EmptyResults>
+      )}
+
+      {resumo && resumo.proximos.animes.length > 0 && (
+        <CollapsibleSection id="animes-o-que-vem-ai" title="O que vem aí" icon={Sparkles} className="mb-8 mt-10">
+          <HorizontalMediaRow
+            items={resumo.proximos.animes}
+            type="anime"
+            userInteractions={userInteractions}
+            onInteraction={handleInteraction}
+          />
+        </CollapsibleSection>
       )}
     </div>
   );

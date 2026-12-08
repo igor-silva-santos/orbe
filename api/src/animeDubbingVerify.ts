@@ -3,6 +3,7 @@ import { anilistApi, prisma } from './clients';
 import { logger } from './logger';
 import { ANILIST_EDGE_VOICE_ACTORS_FIELDS, edgesHavePtBrDub, ptBrDubRelationWhere } from './animeDubbing';
 import { getCurrentAnimeSeason } from './animeSeason';
+import { dubVerificationBatchSize } from './renderEgressConfig';
 import { getCacheInvalidationPatterns, invalidateCacheByPatterns } from './cacheInvalidation';
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -233,8 +234,8 @@ export async function runDubVerificationJob(): Promise<VerifyAnimeDubbingResult 
   }
   verificationRunning = true;
   try {
-    const recent = await verifyAnimeDubbing({ scope: 'recent', limit: 120 });
-    const all = await verifyAnimeDubbing({ scope: 'all', limit: 120 });
+    const recent = await verifyAnimeDubbing({ scope: 'recent', limit: dubVerificationBatchSize() });
+    const all = await verifyAnimeDubbing({ scope: 'all', limit: dubVerificationBatchSize() });
     const total: VerifyAnimeDubbingResult = {
       fromRelations: recent.fromRelations + all.fromRelations,
       fromCrunchyroll: recent.fromCrunchyroll + all.fromCrunchyroll,

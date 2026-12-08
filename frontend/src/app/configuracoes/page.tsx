@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { AlertTriangle, Check, ChevronDown, ChevronUp, LayoutGrid, Save, User } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown, ChevronUp, Eye, LayoutGrid, Save, Trash2, User } from 'lucide-react';
 import orbeNerdApi from '@/lib/api';
 import { prepareAvatarBlob } from '@/lib/avatar-image';
 import {
@@ -16,6 +16,8 @@ import {
   type HomeCarouselId,
 } from '@/lib/home-layout';
 import PushNotificationsSettings from '@/components/support/PushNotificationsSettings';
+import { deleteAccountWithPassword } from '@/lib/auth/session';
+import { useAppStore } from '@/stores/appStore';
 
 const inputClass =
   'flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50';
@@ -30,9 +32,16 @@ export default function SettingsPage() {
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
+  const { logout } = useAppStore();
+
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleting, setDeleting] = useState(false);
 
   const [nome, setNome] = useState('');
+  const [bio, setBio] = useState('');
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [perfilPublico, setPerfilPublico] = useState(true);
   const [layout, setLayout] = useState<HomeCarouselId[]>(DEFAULT_HOME_LAYOUT);
 
   useEffect(() => {
@@ -40,7 +49,9 @@ export default function SettingsPage() {
       try {
         const profile = await orbeNerdApi.getUserProfile();
         setNome(profile.nome || '');
+        setBio(profile.bio || '');
         setAvatarUrl(profile.avatarUrl || null);
+        setPerfilPublico(profile.perfil_publico ?? true);
         setLayout(normalizeHomeLayout(profile.homeLayout));
       } catch (error) {
         console.error('Erro ao carregar perfil:', error);
@@ -53,11 +64,38 @@ export default function SettingsPage() {
     fetchProfile();
   }, [router]);
 
+  const handleDeleteAccount = async () => {
+    if (!deletePassword.trim()) {
+      setMessage({ type: 'error', text: 'Digite sua senha para confirmar a exclusão.' });
+      return;
+    }
+    setDeleting(true);
+    setMessage(null);
+    try {
+      await deleteAccountWithPassword(deletePassword);
+      logout();
+      router.push('/');
+    } catch (error) {
+      console.error('Erro ao excluir conta:', error);
+      setMessage({
+        type: 'error',
+        text: error instanceof Error ? error.message : 'Não foi possível excluir a conta.',
+      });
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const handleSave = async () => {
     setSaving(true);
     setMessage(null);
     try {
-      await orbeNerdApi.updateUserProfile({ nome, homeLayout: layout });
+      await orbeNerdApi.updateUserProfile({
+        nome,
+        bio,
+        perfil_publico: perfilPublico,
+        homeLayout: layout,
+      });
       setMessage({ type: 'success', text: 'Configurações salvas.' });
     } catch (error) {
       console.error('Erro ao salvar configurações:', error);
@@ -151,7 +189,7 @@ export default function SettingsPage() {
               <User className="mr-2 h-5 w-5" />
               Sua conta
             </h2>
-            <p className="text-sm text-muted-foreground mt-1">Nome e foto desta conta.</p>
+            <p className="text-sm text-muted-foreground mt-1">Nome, foto e bio desta conta.</p>
           </div>
           <div className="p-6 space-y-4">
             <div className="space-y-2">
@@ -208,6 +246,19 @@ export default function SettingsPage() {
               <p className="text-sm text-muted-foreground">
                 JPG, PNG ou WebP. A imagem é reduzida antes do envio e a foto é atualizada na hora.
               </p>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium leading-none" htmlFor="bio">
+                Bio
+              </label>
+              <textarea
+                id="bio"
+                className="flex min-h-[120px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                placeholder="Conte um pouco sobre seus filmes e jogos favoritos..."
+                value={bio}
+                onChange={(event) => setBio(event.target.value)}
+              />
             </div>
           </div>
         </div>
@@ -283,6 +334,88 @@ export default function SettingsPage() {
         </div>
 
         <PushNotificationsSettings />
+
+        <div className="bg-card rounded-xl border border-border overflow-hidden shadow-sm">
+          <div className="p-6 border-b border-border">
+            <h2 className="text-xl font-bold flex items-center">
+              <Eye className="mr-2 h-5 w-5" />
+              Privacidade
+            </h2>
+            <p className="text-sm text-muted-foreground mt-1">Controle quem pode ver sua atividade.</p>
+          </div>
+          <div className="p-6">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-sm font-medium">Perfil Público</p>
+                <p className="text-sm text-muted-foreground">Permitir que outros usuários vejam sua lista e favoritos.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPerfilPublico(!perfilPublico)}
+                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 ${perfilPublico ? 'bg-primary' : 'bg-muted'}`}
+              >
+                <span className={`pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform ${perfilPublico ? 'translate-x-5' : 'translate-x-0'}`} />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-card rounded-xl border border-destructive/40 overflow-hidden shadow-sm">
+          <div className="p-6 border-b border-border">
+            <h2 className="text-xl font-bold flex items-center text-destructive">
+              <Trash2 className="mr-2 h-5 w-5" />
+              Excluir conta
+            </h2>
+            <p className="text-sm text-muted-foreground mt-1">
+              Remove permanentemente sua conta, lista e preferências. Contas de teste QA devem usar este fluxo ao encerrar a rodada.
+            </p>
+          </div>
+          <div className="p-6 space-y-4">
+            {!deleteOpen ? (
+              <button
+                type="button"
+                onClick={() => setDeleteOpen(true)}
+                className="inline-flex items-center justify-center rounded-md text-sm font-medium border border-destructive text-destructive hover:bg-destructive/10 h-10 px-4"
+              >
+                Quero excluir minha conta
+              </button>
+            ) : (
+              <>
+                <p className="text-sm text-muted-foreground">
+                  Digite sua senha para confirmar. Esta ação não pode ser desfeita.
+                </p>
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  className={inputClass}
+                  placeholder="Sua senha"
+                  value={deletePassword}
+                  onChange={(event) => setDeletePassword(event.target.value)}
+                />
+                <div className="flex flex-wrap gap-3">
+                  <button
+                    type="button"
+                    onClick={handleDeleteAccount}
+                    disabled={deleting}
+                    className="inline-flex items-center justify-center rounded-md text-sm font-medium bg-destructive text-destructive-foreground hover:bg-destructive/90 h-10 px-4 disabled:opacity-50"
+                  >
+                    {deleting ? 'Excluindo...' : 'Confirmar exclusão'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDeleteOpen(false);
+                      setDeletePassword('');
+                    }}
+                    className="inline-flex items-center justify-center rounded-md text-sm font-medium border border-input h-10 px-4"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
 
         <div className="flex justify-end pt-4">
           <button
