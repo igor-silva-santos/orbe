@@ -3,6 +3,7 @@ import { anilistApi, prisma } from './clients';
 import { logger } from './logger';
 import { ANILIST_EDGE_VOICE_ACTORS_FIELDS, edgesHavePtBrDub, ptBrDubRelationWhere } from './animeDubbing';
 import { getCurrentAnimeSeason } from './animeSeason';
+import { verifySerieDubbing } from './serieDubbing';
 import { dubVerificationBatchSize } from './renderEgressConfig';
 import { getCacheInvalidationPatterns, invalidateCacheByPatterns } from './cacheInvalidation';
 
@@ -245,6 +246,14 @@ export async function runDubVerificationJob(): Promise<VerifyAnimeDubbingResult 
     };
     if (total.fromRelations + total.fromCrunchyroll + total.fromAniList > 0) {
       await invalidateCacheByPatterns(getCacheInvalidationPatterns('animes'));
+    }
+    try {
+      const series = await verifySerieDubbing();
+      if (series.newlyDubbed > 0) {
+        await invalidateCacheByPatterns(getCacheInvalidationPatterns('series'));
+      }
+    } catch (error) {
+      logger.warn(`Verificação de dublagem das séries falhou: ${error}`);
     }
     return total;
   } finally {

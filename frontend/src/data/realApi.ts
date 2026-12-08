@@ -59,7 +59,7 @@ export const realApi = {
   getFilmeFilters: orbeNerdApi.getFilmeFilters,
 
   // Series
-  getSeries: async (params: { filtro?: string; genero?: string; page?: number; limit?: number; ano?: string; mes?: string; status?: string; plataforma?: string }): Promise<{ results: Serie[]; total_pages: number; total_results: number }> => {
+  getSeries: async (params: { filtro?: string; genero?: string; page?: number; limit?: number; ano?: string; mes?: string; status?: string; plataforma?: string; situacao?: string; dublado?: string }): Promise<{ results: Serie[]; total_pages: number; total_results: number }> => {
     try {
       const response = await orbeNerdApi.getSeries(params);
       

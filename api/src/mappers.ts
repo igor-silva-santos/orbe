@@ -476,6 +476,7 @@ export const mapSerieToMidia = (serie: any) => {
     numero_episodios: serie.numberOfEpisodes,
     status: serie.status,
     status_label: translateTmdbStatus(serie.status),
+    dublagem_info: Boolean(serie.dublagemPtBr),
     generos_api: serie.genres?.map((g: any) => g.genero.name) ?? [],
     plataformas_api: serie.streamingProviders?.map((p: any) => ({
       nome: p.provider.name,

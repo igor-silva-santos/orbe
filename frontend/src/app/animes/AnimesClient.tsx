@@ -152,7 +152,7 @@ export default function AnimesClient({ initialData }: AnimesClientProps) {
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4 md:gap-6 items-stretch">
             {animes.map((anime) => (
               <div key={anime.id} className="h-full w-full max-w-[210px] mx-auto">
-                <MidiaCard midia={anime} type="anime" userInteractions={userInteractions} onInteraction={handleInteraction} showAnimeProgress />
+                <MidiaCard midia={anime} type="anime" userInteractions={userInteractions} onInteraction={handleInteraction} showProgress />
               </div>
             ))}
           </div>

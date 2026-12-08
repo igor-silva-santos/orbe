@@ -12,6 +12,7 @@ import { translateTmdbStatus } from '../statusLabels';
 import { detailsRateLimiter } from '../securityMiddleware';
 import { mapSerieAdminUpdate } from '../adminUpdateMappers';
 import { yearOnlySerieWhere } from '../yearOnlyRelease';
+import { parseSerieSituacao } from '../serieSituacao';
 import {
   TWELVE_HOURS,
   TWENTY_FOUR_HOURS,
@@ -32,7 +33,7 @@ const router = Router();
 
 // Rota para Séries
 router.get('/series', cacheMiddleware(TWELVE_HOURS), async (req, res) => {
-  const { filtro, genero, ano, mes, status, plataforma } = req.query;
+  const { filtro, genero, ano, mes, status, plataforma, situacao, dublado } = req.query;
   const { page, limit, skip } = parsePagination(req.query as { page?: string; limit?: string });
   try {
     const allConditions: Prisma.SerieWhereInput[] = [serieQualityFilter];
@@ -56,6 +57,13 @@ router.get('/series', cacheMiddleware(TWELVE_HOURS), async (req, res) => {
 
     if (status && status !== 'todos') {
       allConditions.push({ status: status as string });
+    }
+
+    const situacaoWhere = parseSerieSituacao(situacao);
+    if (situacaoWhere) allConditions.push(situacaoWhere);
+
+    if (dublado === 'true') {
+      allConditions.push({ dublagemPtBr: true });
     }
 
     if (plataforma && plataforma !== 'todos') {
