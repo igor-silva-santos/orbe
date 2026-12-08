@@ -3,6 +3,7 @@ import { logger } from './logger';
 import { syncMovies } from './syncMovies';
 import { recheckPendingBrSeries, syncSeries } from './syncSeries';
 import { syncAnimes } from './syncAnimes';
+import { verifyAnimeDubbing } from './animeDubbingVerify';
 import { syncGames } from './syncGames';
 import { syncSteamData } from './syncSteam';
 import { runAwardScraper } from './scrapeAwards';
@@ -128,6 +129,11 @@ export async function executeFullSync(prisma: PrismaClient, params: FullSyncPara
           });
         }
         await setAnimesResumeYear(prisma, year + 1);
+      }
+      try {
+        await verifyAnimeDubbing({ scope: 'recent' });
+      } catch (error) {
+        logger.warn(`Verificação de dublagem PT-BR não concluída: ${error}`);
       }
       await markPhaseComplete(prisma, 'animes');
     } else {

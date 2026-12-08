@@ -34,6 +34,7 @@ export interface SerieFilters {
 }
 
 export interface AnimeFilters {
+  temporadaAtual?: { season: string; year: number; label: string };
   genres: string[];
   years: number[];
   formats: string[];
@@ -154,6 +155,7 @@ export async function fetchAnimesPageData(): Promise<AnimesPageData> {
     results: list.results ?? [],
     total: list.total ?? 0,
     filters: {
+      temporadaAtual: filters.temporadaAtual,
       genres: filters.genres ?? [],
       years: filters.years ?? [],
       formats: filters.formats ?? [],

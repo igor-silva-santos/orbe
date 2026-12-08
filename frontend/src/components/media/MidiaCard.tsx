@@ -30,6 +30,7 @@ import { getStreamingProviders,
   hasSteamAppId,
 } from '@/lib/media-helpers';
 import { resolveCardStatus, midiaHasReleased } from '@/lib/card-status';
+import { resolveAnimeProgress, animeProgressClassName } from '@/lib/anime-view';
 import { PLATFORM_ICON_SIZE_CARD } from '@/lib/platform-icon-sizes';
 import SteamPriceLabel from '@/components/ui/SteamPriceLabel';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -84,6 +85,7 @@ const MidiaCard = React.memo(React.forwardRef<HTMLDivElement, MidiaCardProps>((
     onClick,
     isFocused,
     priority = false,
+    showAnimeProgress = false,
   }, ref) => {
 
   // Cada chamada assina só a fatia que usa (identidade estável entre renders) — assinar a
@@ -159,7 +161,12 @@ const MidiaCard = React.memo(React.forwardRef<HTMLDivElement, MidiaCardProps>((
   const isAdultContent = (midia as any).isAdult === true;
   const filme = type === 'filme' ? (midia as Filme) : null;
   const filmeDestaquePill = filme?.destaque_pill ?? null;
-  const cardStatus = resolveCardStatus(type, midia, { isNewEpisode });
+  const animeProgress = isAnime && showAnimeProgress
+    ? resolveAnimeProgress((midia as { status_raw?: string }).status_raw)
+    : null;
+  const resolvedCardStatus = resolveCardStatus(type, midia, { isNewEpisode });
+  // "Em andamento" já diz o mesmo que "EM EXIBIÇÃO"; mostra só um dos dois.
+  const cardStatus = animeProgress && resolvedCardStatus?.variant === 'em_exibicao' ? null : resolvedCardStatus;
   const platformItems = type === 'jogo' ? platforms : providers;
   const listHighlight =
     isAuthenticated ? getListHighlight(userInteraction?.status) : null;
@@ -280,6 +287,15 @@ const MidiaCard = React.memo(React.forwardRef<HTMLDivElement, MidiaCardProps>((
                   {type === 'anime' && dubStatus && (
                     <span className={`w-max max-w-full shrink-0 truncate rounded-full px-1.5 py-px text-[8px] font-semibold leading-none sm:text-[9px] ${dubStatus === 'Dublado' ? 'bg-green-200 text-green-800 dark:bg-green-900 dark:text-green-200' : 'bg-gray-200 text-gray-800 dark:bg-gray-700 dark:text-gray-300'} transition-colors`}>
                       {dubStatus}
+                    </span>
+                  )}
+                  {animeProgress && (
+                    <span
+                      title={animeProgress.label}
+                      data-testid="anime-progress-pill"
+                      className={`w-max max-w-full shrink-0 truncate rounded-full border px-1.5 py-px text-[8px] font-semibold leading-none sm:text-[9px] ${animeProgressClassName(animeProgress.variant)}`}
+                    >
+                      {animeProgress.label}
                     </span>
                   )}
                   {filmeDestaquePill && (

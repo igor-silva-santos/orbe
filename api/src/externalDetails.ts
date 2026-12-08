@@ -5,6 +5,7 @@ import { resolvePortugueseSynopsis, translateSynopsisForStorage, isLikelyEnglish
 import { fetchTmdbPtOverview } from './tmdbOverview';
 import { fetchSteamAppDetails, extractSteamAppId, isPlausibleBrlSteamPriceCents } from './steamClient';
 import { logger } from './logger';
+import { ANILIST_EDGE_VOICE_ACTORS_FIELDS, flattenEdgeVoiceActors } from './animeDubbing';
 import { dedupeTmdbWatchProviders, normalizeStreamingProviderName } from './streamingProviders';
 
 function mapBrFlatrateProviders(
@@ -53,12 +54,7 @@ const ANIME_DETAIL_QUERY = `
         edges {
           role
           node { id name { full } image { large } }
-          voiceActors(sort: RELEVANCE) {
-            id
-            name { full }
-            image { large }
-            language: languageV2
-          }
+          ${ANILIST_EDGE_VOICE_ACTORS_FIELDS}
         }
       }
       staff(sort: RELEVANCE, perPage: 15) {
@@ -243,7 +239,7 @@ function mapAnilistToPrismaLike(anime: any) {
         name: edge.node.name?.full,
         image: edge.node.image?.large,
       },
-      voiceActors: (edge.voiceActors ?? []).map((va: any) => ({
+      voiceActors: flattenEdgeVoiceActors(edge).map((va) => ({
         dublador: {
           anilistId: va.id,
           name: va.name?.full,
@@ -429,7 +425,7 @@ export async function fetchAnimeDetailsLive(anilistId: number) {
       }),
       prisma.anime.findUnique({
         where: { anilistId },
-        select: { premiacoes: true },
+        select: { premiacoes: true, dublagemPtBr: true },
       }),
     ]);
 
@@ -444,6 +440,7 @@ export async function fetchAnimeDetailsLive(anilistId: number) {
     const mapped = await withPortugueseTranslation(mapAnimeToMidia(mapAnilistToPrismaLike(anime)));
     return {
       ...mapped,
+      dublagem_info: Boolean(mapped.dublagem_info || dbAnime?.dublagemPtBr),
       premiacoes: parsePremiacoes(dbAnime?.premiacoes),
     };
   } catch (error) {

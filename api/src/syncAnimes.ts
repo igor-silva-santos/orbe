@@ -9,6 +9,12 @@ import { isLikelyEnglish, translateSynopsisForStorage } from './translation';
 import { addSkipReasons } from './syncState';
 import { dedupeBy } from './syncUtils';
 import { getBrazilCalendarWeekBounds } from './brazilTimezone';
+import {
+  ANILIST_EDGE_VOICE_ACTORS_FIELDS,
+  edgesHavePtBrDub,
+  flattenEdgeVoiceActors,
+} from './animeDubbing';
+import { scanAniListForPtBrDub } from './animeDubbingVerify';
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 async function prismaUpdateWithRetry<T>(
@@ -204,15 +210,11 @@ async function processAnimeBatch(
           tags { id name description category isAdult }
           studios(isMain: true) { nodes { id name } }
           characters(sort: [ROLE, RELEVANCE], perPage: 25) {
+            pageInfo { hasNextPage }
             edges {
               role
               node { id name { full } image { large } }
-              voiceActors(sort: RELEVANCE) {
-                id
-                name { full }
-                image { large }
-                language: languageV2
-              }
+              ${ANILIST_EDGE_VOICE_ACTORS_FIELDS}
             }
           }
           staff(sort: RELEVANCE, perPage: 15) {
@@ -232,11 +234,11 @@ async function processAnimeBatch(
             }
           }
         }
-      }
-      Page(page: 1, perPage: 20) {
-        airingSchedules(mediaId: $id, airingAt_greater: $airingFrom, sort: [TIME]) {
-          airingAt
-          episode
+        Page(page: 1, perPage: 20) {
+          airingSchedules(mediaId: $id, airingAt_greater: $airingFrom, sort: [TIME]) {
+            airingAt
+            episode
+          }
         }
       }
     `;
@@ -310,12 +312,18 @@ async function processAnimeBatch(
                 hashtag: anime.hashtag,
                 isLicensed: anime.isLicensed,
                 isAdult: anime.isAdult,
-                dublagemPtBr: Boolean(
-                    anime.characters?.edges?.some((edge: any) =>
-                        edge.voiceActors?.some((va: any) => va.language === 'PORTUGUESE')
-                    )
-                ),
+                dublagemPtBr: edgesHavePtBrDub(anime.characters?.edges),
             };
+
+            // Os 25 personagens mais relevantes nem sempre trazem o crédito da dublagem.
+            // Antes de dar o anime como legendado, olha as próximas páginas de personagens.
+            if (!scalarData.dublagemPtBr && anime.characters?.pageInfo?.hasNextPage) {
+                try {
+                    scalarData.dublagemPtBr = await scanAniListForPtBrDub(id, { startPage: 2, maxPages: 3, pauseMs: 700 });
+                } catch (error: any) {
+                    logger.warn(`Segunda verificação de dublagem falhou para o anime [${id}]: ${error?.message ?? error}`);
+                }
+            }
 
             const staffToCreate = anime.staff?.edges?.map((edge: any) => ({
                 role: edge.role,
@@ -382,6 +390,8 @@ async function processAnimeBatch(
                     where: { anilistId: id },
                     data: {
                         ...scalarData,
+                        // Só liga: dublagem confirmada por outra fonte (Crunchyroll, varredura) não se perde no re-sync.
+                        dublagemPtBr: scalarData.dublagemPtBr || existingAnime.dublagemPtBr,
                         genres: { deleteMany: {}, create: relationalData.genres.create },
                         tags: { deleteMany: {}, create: relationalData.tags.create },
                         studios: { deleteMany: {}, create: relationalData.studios.create },
@@ -425,7 +435,7 @@ async function processAnimeBatch(
                         create: { anilistId: edge.node.id, name: edge.node.name.full, image: edge.node.image.large },
                     }));
 
-                    const allVoiceActors = edge.voiceActors || [];
+                    const allVoiceActors = flattenEdgeVoiceActors(edge);
                     const voiceActorsJapanese = allVoiceActors.filter((va: any) => va.language === 'JAPANESE');
                     const voiceActorsBrazilian = allVoiceActors.filter((va: any) => va.language === 'PORTUGUESE');
 
