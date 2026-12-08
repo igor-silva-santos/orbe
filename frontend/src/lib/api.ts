@@ -206,7 +206,7 @@ export const orbeNerdApi = {
   },
 
   // Animes
-  getAnimes: async (params?: { page?: number; limit?: number; filtro?: string; genero?: string; ano?: string; formato?: string; fonte?: string; status?: string; temporada?: string; dublado?: string }) => {
+  getAnimes: async (params?: { page?: number; limit?: number; filtro?: string; genero?: string; ano?: string; formato?: string; fonte?: string; status?: string; temporada?: string; dublado?: string; estacao?: string }) => {
     return apiClient.get('/animes', params);
   },
 

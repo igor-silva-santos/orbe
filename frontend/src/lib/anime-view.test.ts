@@ -41,3 +41,15 @@ describe('resolveAnimeProgress', () => {
     assert.equal(resolveAnimeProgress(undefined), null);
   });
 });
+
+describe('recortes de temporada', () => {
+  it('trava temporada e ano só nos recortes de simulcast', async () => {
+    const { animeViewLocksSeason, animeViewNeedsDub } = await import('./anime-view');
+    assert.equal(animeViewLocksSeason('simulcast'), true);
+    assert.equal(animeViewLocksSeason('simulcast_dublado'), true);
+    assert.equal(animeViewLocksSeason('dublados_outras'), false);
+    assert.equal(animeViewLocksSeason('todos'), false);
+    assert.equal(animeViewNeedsDub('dublados_outras'), true);
+    assert.equal(animeViewNeedsDub('simulcast'), false);
+  });
+});

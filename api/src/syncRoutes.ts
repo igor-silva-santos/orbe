@@ -25,6 +25,7 @@ import {
 import { endSyncRunProgress, startSyncRunProgress } from './syncProgress';
 import { syncRateLimiter } from './securityMiddleware';
 import { broadcast } from './websocket';
+import { runDubVerificationJob } from './animeDubbingVerify';
 import adminMiddleware from './adminMiddleware';
 import { getLogBuffer, getLogBufferMeta, getSyncLogBuffer, getDetetiveLogBuffer } from './logger';
 
@@ -286,6 +287,12 @@ router.post('/sync/reset-stale', syncRateLimiter, protectSync, async (_req, res)
     message: 'Lock stale liberado. Use POST /api/run-sync-resume para continuar.',
     status,
   });
+});
+
+/** Dispara a verificação de dublagem PT-BR em segundo plano (a rodada leva alguns minutos). */
+router.post('/sync/verify-dub', syncRateLimiter, protectSync, (_req, res) => {
+  void runDubVerificationJob().catch((error) => logger.error(`Verificação de dublagem falhou: ${error}`));
+  res.status(202).json({ ok: true, message: 'Verificação de dublagem iniciada em segundo plano.' });
 });
 
 /** Limpa cache Redis sem rodar sync — útil após deploy/correção de filtros. */

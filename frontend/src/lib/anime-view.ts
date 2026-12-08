@@ -57,8 +57,19 @@ export function animeProgressClassName(variant: AnimeProgressVariant): string {
   return PROGRESS_STYLES[variant];
 }
 
-export const ANIME_PROGRESS_FILTERS: { value: string; label: string }[] = [
-  { value: 'todos', label: 'Qualquer situação' },
-  { value: 'FINISHED', label: 'Finalizados' },
-  { value: 'RELEASING', label: 'Em andamento' },
+export type AnimeProgressFilter = 'todos' | 'FINISHED' | 'RELEASING';
+
+export const ANIME_PROGRESS_FILTERS: { id: AnimeProgressFilter; label: string }[] = [
+  { id: 'todos', label: 'Todas' },
+  { id: 'FINISHED', label: 'Finalizados' },
+  { id: 'RELEASING', label: 'Em andamento' },
 ];
+
+/** Nos recortes de simulcast a temporada e o ano já estão definidos (temporada atual). */
+export function animeViewLocksSeason(mode: AnimeViewMode): boolean {
+  return mode === 'simulcast' || mode === 'simulcast_dublado';
+}
+
+export function animeViewNeedsDub(mode: AnimeViewMode): boolean {
+  return mode === 'simulcast_dublado' || mode === 'dublados_outras';
+}

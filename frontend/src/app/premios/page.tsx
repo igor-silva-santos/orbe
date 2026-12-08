@@ -4,6 +4,10 @@ import { useEffect, useState } from 'react';
 import { Award, Calendar, ExternalLink, Film, Gamepad2, Sparkles, Tv } from 'lucide-react';
 import orbeNerdApi from '@/lib/api';
 import PageHeader from '@/components/layout/PageHeader';
+import FilterPanel from '@/components/filters/FilterPanel';
+import FilterSelect from '@/components/filters/FilterSelect';
+import FilterTabs from '@/components/filters/FilterTabs';
+import { countActive, toOptions } from '@/lib/filter-options';
 
 type MediaTypeFilter = 'todos' | 'filme' | 'serie' | 'anime' | 'jogo';
 type CeremonyPhase = 'votacao_aberta' | 'aguardando' | 'encerrado';
@@ -126,51 +130,24 @@ export default function PremiosPage() {
         description="Eventos de premiação, os títulos que concorrem e, quando a cerimônia já aconteceu, quem venceu cada categoria."
       />
 
-      <div className="mb-6 md:mb-8 space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="flex items-center gap-2 w-full">
-            <Award className="h-4 w-4 text-muted-foreground shrink-0" />
-            <select
-              value={selectedMediaType}
-              onChange={(e) => setSelectedMediaType(e.target.value as MediaTypeFilter)}
-              aria-label="Tipo de mídia"
-              className="w-full bg-muted border border-border rounded-lg px-3 py-2 text-sm orbe-text-primary focus:outline-none focus:ring-2 focus:ring-primary"
-            >
-              {MEDIA_TYPE_OPTIONS.map((option) => (
-                <option key={option.id} value={option.id}>{option.label}</option>
-              ))}
-            </select>
-          </div>
-          <div className="flex items-center gap-2 w-full">
-            <Award className="h-4 w-4 text-muted-foreground shrink-0" />
-            <select
-              value={selectedAwardName}
-              onChange={(e) => setSelectedAwardName(e.target.value)}
-              aria-label="Prêmio"
-              className="w-full bg-muted border border-border rounded-lg px-3 py-2 text-sm orbe-text-primary focus:outline-none focus:ring-2 focus:ring-primary"
-            >
-              <option value="todos">Todos os Prêmios</option>
-              {names.map((name) => (
-                <option key={name} value={name}>{name}</option>
-              ))}
-            </select>
-          </div>
-          <div className="flex items-center gap-2 w-full">
-            <Calendar className="h-4 w-4 text-muted-foreground shrink-0" />
-            <select
-              value={selectedYear}
-              onChange={(e) => setSelectedYear(e.target.value)}
-              aria-label="Ano"
-              className="w-full bg-muted border border-border rounded-lg px-3 py-2 text-sm orbe-text-primary focus:outline-none focus:ring-2 focus:ring-primary"
-            >
-              <option value="todos">Todos os Anos</option>
-              {years.map((year) => (
-                <option key={year} value={year.toString()}>{year}</option>
-              ))}
-            </select>
-          </div>
-        </div>
-      </div>
+      <FilterPanel
+        activeCount={countActive(selectedAwardName, selectedYear)}
+        onClear={() => {
+          setSelectedAwardName('todos');
+          setSelectedYear('todos');
+        }}
+        quickFilters={
+          <FilterTabs
+            items={MEDIA_TYPE_OPTIONS}
+            value={selectedMediaType}
+            onChange={setSelectedMediaType}
+            ariaLabel="Tipo de mídia"
+          />
+        }
+      >
+        <FilterSelect label="Prêmio" value={selectedAwardName} onChange={setSelectedAwardName} allLabel="Todos os prêmios" options={toOptions(names)} />
+        <FilterSelect label="Ano" value={selectedYear} onChange={setSelectedYear} allLabel="Todos os anos" options={toOptions(years)} />
+      </FilterPanel>
 
       {isLoading ? (
         <div className="flex items-center justify-center py-12">

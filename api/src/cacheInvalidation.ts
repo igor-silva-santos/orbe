@@ -1,9 +1,8 @@
 import type Redis from 'ioredis';
 import { getRedisClient } from './redisClient';
 import { logger } from './logger';
+import { CACHE_KEY_VERSION } from './cacheKeyVersion';
 
-/** Deve coincidir com `CACHE_KEY_VERSION` em `cacheMiddleware.ts` */
-const CACHE_KEY_VERSION = process.env.CACHE_KEY_VERSION || '4';
 
 function versionedCachePattern(pattern: string): string {
   if (pattern.startsWith(`cache:v${CACHE_KEY_VERSION}:`)) return pattern;
