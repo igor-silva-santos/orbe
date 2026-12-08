@@ -315,6 +315,8 @@ export interface MidiaCardProps {
   onClick?: () => void;
   isFocused?: boolean;
   priority?: boolean;
+  /** Mostra no card de anime se está finalizado ou em andamento (só na aba Animes). */
+  showAnimeProgress?: boolean;
 }
 
 export interface HeaderProps {

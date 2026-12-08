@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
-import { Filter, Calendar, Star, BookOpen, Layers, Sparkles } from 'lucide-react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { Filter, Calendar, Star, BookOpen, Layers, Sparkles, Mic } from 'lucide-react';
 import { realApi } from '@/data/realApi';
 import MidiaCard from '@/components/media/MidiaCard';
 import type { Anime } from '@/types';
@@ -14,6 +14,14 @@ import { useOrbeDataRefresh } from '@/lib/hooks/useOrbeDataRefresh';
 import { useMidiaInteraction } from '@/lib/hooks/useMidiaInteraction';
 import { useEventosResumo } from '@/lib/hooks/useEventosResumo';
 import { useAppStore } from '@/stores/appStore';
+import {
+  ANIME_PROGRESS_FILTERS,
+  ANIME_VIEW_MODES,
+  animeViewParams,
+  type AnimeViewMode,
+} from '@/lib/anime-view';
+
+const PAGE_SIZE = 48;
 
 interface AnimesClientProps {
   initialData: AnimesPageData;
@@ -24,7 +32,11 @@ export default function AnimesClient({ initialData }: AnimesClientProps) {
   const userInteractions = useAppStore((s) => s.userInteractions);
   const { resumo } = useEventosResumo();
   const [animes, setAnimes] = useState<Anime[]>(initialData.results);
+  const [totalAnimes, setTotalAnimes] = useState(initialData.total);
+  const [page, setPage] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const requestIdRef = useRef(0);
   const [isLoadingFilters, setIsLoadingFilters] = useState(false);
 
   const [availableGenres, setAvailableGenres] = useState<string[]>(initialData.filters.genres);
@@ -39,30 +51,57 @@ export default function AnimesClient({ initialData }: AnimesClientProps) {
   const [selectedFormat, setSelectedFormat] = useState<string>('todos');
   const [selectedSource, setSelectedSource] = useState<string>('todos');
   const [selectedStatus, setSelectedStatus] = useState<string>('todos');
+  const [viewMode, setViewMode] = useState<AnimeViewMode>('todos');
+
+  const temporadaAtualLabel = initialData.filters.temporadaAtual?.label;
+
+  const buildParams = useCallback(
+    (pageNumber: number) => ({
+      ...animeViewParams(viewMode),
+      genero: selectedGenre === 'todos' ? undefined : selectedGenre,
+      ano: selectedYear === 'todos' ? undefined : selectedYear,
+      formato: selectedFormat === 'todos' ? undefined : selectedFormat,
+      fonte: selectedSource === 'todos' ? undefined : selectedSource,
+      status: selectedStatus === 'todos' ? undefined : selectedStatus,
+      page: pageNumber,
+      limit: PAGE_SIZE,
+    }),
+    [selectedFormat, selectedGenre, selectedSource, selectedStatus, selectedYear, viewMode],
+  );
 
   const loadAnimes = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
     setIsLoading(true);
     try {
-      const response = await realApi.getAnimes({
-        genero: selectedGenre === 'todos' ? undefined : selectedGenre,
-        ano: selectedYear === 'todos' ? undefined : selectedYear,
-        formato: selectedFormat === 'todos' ? undefined : selectedFormat,
-        fonte: selectedSource === 'todos' ? undefined : selectedSource,
-        status: selectedStatus === 'todos' ? undefined : selectedStatus,
-      });
+      const response = await realApi.getAnimes(buildParams(1));
+      if (requestId !== requestIdRef.current) return;
       setAnimes(response.results);
+      setTotalAnimes(response.total_results);
+      setPage(1);
     } catch (error) {
       console.error('Erro ao carregar animes:', error);
     } finally {
-      setIsLoading(false);
+      if (requestId === requestIdRef.current) setIsLoading(false);
     }
-  }, [
-    selectedFormat,
-    selectedGenre,
-    selectedSource,
-    selectedStatus,
-    selectedYear,
-  ]);
+  }, [buildParams]);
+
+  const loadMoreAnimes = useCallback(async () => {
+    const requestId = requestIdRef.current;
+    setIsLoadingMore(true);
+    try {
+      const response = await realApi.getAnimes(buildParams(page + 1));
+      if (requestId !== requestIdRef.current) return;
+      setAnimes((current) => {
+        const seen = new Set(current.map((anime) => anime.id));
+        return [...current, ...response.results.filter((anime) => !seen.has(anime.id))];
+      });
+      setPage((current) => current + 1);
+    } catch (error) {
+      console.error('Erro ao carregar mais animes:', error);
+    } finally {
+      setIsLoadingMore(false);
+    }
+  }, [buildParams, page]);
 
   useOrbeDataRefresh(loadAnimes);
 
@@ -86,6 +125,58 @@ export default function AnimesClient({ initialData }: AnimesClientProps) {
       )}
 
       <div className="mb-6 md:mb-8 space-y-4">
+        <div className="space-y-3" data-testid="anime-view-filters">
+          <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Recorte do catálogo de animes">
+            {ANIME_VIEW_MODES.map((mode) => {
+              const active = viewMode === mode.id;
+              const showsDub = mode.id === 'simulcast_dublado' || mode.id === 'dublados_outras';
+              return (
+                <button
+                  key={mode.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  title={mode.description}
+                  data-testid={`anime-mode-${mode.id}`}
+                  onClick={() => setViewMode(mode.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs sm:text-sm font-semibold transition-colors ${
+                    active
+                      ? 'border-primary bg-primary text-primary-foreground'
+                      : 'border-border bg-muted orbe-text-primary hover:bg-muted/70'
+                  }`}
+                >
+                  {showsDub && <Mic className="h-3.5 w-3.5" />}
+                  {mode.label}
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Situação de exibição">
+            <span className="text-xs text-muted-foreground">Situação:</span>
+            {ANIME_PROGRESS_FILTERS.map((option) => {
+              const active = selectedStatus === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={active}
+                  data-testid={`anime-progress-${option.value}`}
+                  onClick={() => setSelectedStatus(option.value)}
+                  className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+                    active
+                      ? 'border-primary bg-primary/15 text-primary'
+                      : 'border-border bg-transparent text-muted-foreground hover:bg-muted'
+                  }`}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+            {(viewMode === 'simulcast' || viewMode === 'simulcast_dublado') && temporadaAtualLabel && (
+              <span className="text-xs text-muted-foreground ml-auto">Temporada atual: {temporadaAtualLabel}</span>
+            )}
+          </div>
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {/* Gênero */}
           <div className="flex items-center gap-2 w-full">
@@ -132,20 +223,35 @@ export default function AnimesClient({ initialData }: AnimesClientProps) {
 
       <div className="mb-6">
         <p className="text-muted-foreground">
-          {isLoading ? 'Carregando...' : `${animes.length} ${animes.length === 1 ? 'anime encontrado' : 'animes encontrados'}`}
+          {isLoading ? 'Carregando...' : `${totalAnimes} ${totalAnimes === 1 ? 'anime encontrado' : 'animes encontrados'}`}
         </p>
       </div>
 
       {isLoading ? (
         <div className="flex items-center justify-center py-12"><div className="loading-spinner h-8 w-8"></div></div>
       ) : animes.length > 0 ? (
+        <>
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4 md:gap-6 items-stretch">
           {animes.map((anime) => (
             <div key={anime.id} className="h-full w-full max-w-[210px] mx-auto">
-              <MidiaCard midia={anime} type="anime" userInteractions={userInteractions} onInteraction={handleInteraction} />
+              <MidiaCard midia={anime} type="anime" userInteractions={userInteractions} onInteraction={handleInteraction} showAnimeProgress />
             </div>
           ))}
         </div>
+        {animes.length < totalAnimes && (
+          <div className="mt-8 flex justify-center">
+            <button
+              type="button"
+              onClick={loadMoreAnimes}
+              disabled={isLoadingMore}
+              data-testid="anime-load-more"
+              className="rounded-full border border-border bg-muted px-5 py-2 text-sm font-semibold orbe-text-primary hover:bg-muted/70 disabled:opacity-50"
+            >
+              {isLoadingMore ? 'Carregando...' : `Carregar mais (${animes.length} de ${totalAnimes})`}
+            </button>
+          </div>
+        )}
+        </>
       ) : (
         <div className="text-center py-12">
           <div className="mb-4"><Filter className="h-12 w-12 text-muted-foreground mx-auto" /></div>
