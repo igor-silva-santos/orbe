@@ -156,6 +156,7 @@ export interface Serie extends Midia {
   numero_episodios: number;
   status?: string;
   status_label?: string;
+  dublagem_info?: boolean;
   estreia_streaming?: boolean;
   criadores: Creator[];
   elenco: CastMember[];
@@ -316,7 +317,7 @@ export interface MidiaCardProps {
   isFocused?: boolean;
   priority?: boolean;
   /** Mostra no card de anime se está finalizado ou em andamento (só na aba Animes). */
-  showAnimeProgress?: boolean;
+  showProgress?: boolean;
 }
 
 export interface HeaderProps {

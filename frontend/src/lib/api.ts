@@ -189,7 +189,7 @@ export const orbeNerdApi = {
   },
 
   // Séries
-  getSeries: async (params?: { page?: number; limit?: number; filtro?: string; genero?: string; ano?: string; mes?: string; status?: string; plataforma?: string }) => {
+  getSeries: async (params?: { page?: number; limit?: number; filtro?: string; genero?: string; ano?: string; mes?: string; status?: string; plataforma?: string; situacao?: string; dublado?: string }) => {
     return apiClient.get('/series', params);
   },
 

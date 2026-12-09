@@ -31,6 +31,7 @@ import { getStreamingProviders,
 } from '@/lib/media-helpers';
 import { resolveCardStatus, midiaHasReleased } from '@/lib/card-status';
 import { resolveAnimeProgress, animeProgressClassName } from '@/lib/anime-view';
+import { resolveSerieProgress } from '@/lib/serie-view';
 import { PLATFORM_ICON_SIZE_CARD } from '@/lib/platform-icon-sizes';
 import SteamPriceLabel from '@/components/ui/SteamPriceLabel';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -85,7 +86,7 @@ const MidiaCard = React.memo(React.forwardRef<HTMLDivElement, MidiaCardProps>((
     onClick,
     isFocused,
     priority = false,
-    showAnimeProgress = false,
+    showProgress = false,
   }, ref) => {
 
   // Cada chamada assina só a fatia que usa (identidade estável entre renders) — assinar a
@@ -161,9 +162,15 @@ const MidiaCard = React.memo(React.forwardRef<HTMLDivElement, MidiaCardProps>((
   const isAdultContent = (midia as any).isAdult === true;
   const filme = type === 'filme' ? (midia as Filme) : null;
   const filmeDestaquePill = filme?.destaque_pill ?? null;
-  const animeProgress = isAnime && showAnimeProgress
-    ? resolveAnimeProgress((midia as { status_raw?: string }).status_raw)
-    : null;
+  const animeProgress = !showProgress
+    ? null
+    : isAnime
+      ? resolveAnimeProgress((midia as { status_raw?: string }).status_raw)
+      : type === 'serie'
+        ? resolveSerieProgress((midia as Serie).status)
+        : null;
+  // Série só ganha selo "Dublado" quando a dublagem foi confirmada; ausência não quer dizer legendado.
+  const serieDubbed = showProgress && type === 'serie' && (midia as Serie).dublagem_info === true;
   const resolvedCardStatus = resolveCardStatus(type, midia, { isNewEpisode });
   // Na aba Animes o selo de situação já diz se está em exibição, e os logos das plataformas
   // já dizem onde assistir; "EM EXIBIÇÃO" e "NO STREAMING" só repetiriam isso.
@@ -291,6 +298,11 @@ const MidiaCard = React.memo(React.forwardRef<HTMLDivElement, MidiaCardProps>((
                   {type === 'anime' && dubStatus && (
                     <span className={`w-max max-w-full shrink-0 truncate rounded-full px-1.5 py-px text-[8px] font-semibold leading-none sm:text-[9px] ${dubStatus === 'Dublado' ? 'bg-green-200 text-green-800 dark:bg-green-900 dark:text-green-200' : 'bg-gray-200 text-gray-800 dark:bg-gray-700 dark:text-gray-300'} transition-colors`}>
                       {dubStatus}
+                    </span>
+                  )}
+                  {serieDubbed && (
+                    <span className="w-max max-w-full shrink-0 truncate rounded-full bg-green-200 px-1.5 py-px text-[8px] font-semibold leading-none text-green-800 dark:bg-green-900 dark:text-green-200 sm:text-[9px]">
+                      Dublado
                     </span>
                   )}
                   {animeProgress && (

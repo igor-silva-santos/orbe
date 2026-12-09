@@ -117,10 +117,18 @@ model Serie {
   streamingProviders SerieOnStreamingProvider[]
   premiacoes         Json?
 
+  // Séries de animação japonesa que existem também como anime na AniList herdam o veredito de
+  // dublagem PT-BR do anime. O TMDB não informa áudio dublado, então não há como confirmar
+  // dublagem de série live-action por aqui.
+  anilistId            Int?
+  dublagemPtBr         Boolean   @default(false)
+  dublagemVerificadaEm DateTime?
+
   @@index([firstAirDate])
   @@index([lastAirDate])
   @@index([nextEpisodeAirDate])
   @@index([releaseYear])
+  @@index([dublagemPtBr])
 }
 
 model Anime {

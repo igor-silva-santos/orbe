@@ -12,6 +12,8 @@ import { translateTmdbStatus } from '../statusLabels';
 import { detailsRateLimiter } from '../securityMiddleware';
 import { mapSerieAdminUpdate } from '../adminUpdateMappers';
 import { yearOnlySerieWhere } from '../yearOnlyRelease';
+import { parseSerieSituacao } from '../serieSituacao';
+import { isDubVerificationRunning, kickDubVerification } from '../animeDubbingVerify';
 import {
   TWELVE_HOURS,
   TWENTY_FOUR_HOURS,
@@ -32,7 +34,7 @@ const router = Router();
 
 // Rota para Séries
 router.get('/series', cacheMiddleware(TWELVE_HOURS), async (req, res) => {
-  const { filtro, genero, ano, mes, status, plataforma } = req.query;
+  const { filtro, genero, ano, mes, status, plataforma, situacao, dublado } = req.query;
   const { page, limit, skip } = parsePagination(req.query as { page?: string; limit?: string });
   try {
     const allConditions: Prisma.SerieWhereInput[] = [serieQualityFilter];
@@ -58,6 +60,13 @@ router.get('/series', cacheMiddleware(TWELVE_HOURS), async (req, res) => {
       allConditions.push({ status: status as string });
     }
 
+    const situacaoWhere = parseSerieSituacao(situacao);
+    if (situacaoWhere) allConditions.push(situacaoWhere);
+
+    if (dublado === 'true') {
+      allConditions.push({ dublagemPtBr: true });
+    }
+
     if (plataforma && plataforma !== 'todos') {
       allConditions.push({
         streamingProviders: { some: { provider: { name: plataforma as string } } },
@@ -81,6 +90,12 @@ router.get('/series', cacheMiddleware(TWELVE_HOURS), async (req, res) => {
       }),
       prisma.serie.count({ where }),
     ]);
+    if (dublado === 'true') {
+      kickDubVerification();
+      const verificando = isDubVerificationRunning();
+      if (total === 0 || verificando) res.locals.noCache = true;
+      return res.json({ results: series.map(mapSerieToMidia), total, page, limit, verificando });
+    }
     res.json({ results: series.map(mapSerieToMidia), total, page, limit });
   } catch (error) {
     logger.error(`Erro ao buscar séries: ${error}`);
