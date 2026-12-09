@@ -75,6 +75,10 @@ const cacheMiddleware = (duration: number) => async (req: Request, res: Response
     const originalSend = res.send.bind(res);
     res.send = (body: any): Response<any> => {
       try {
+        if (res.locals?.noCache) {
+          res.setHeader('Cache-Control', 'no-store');
+          return originalSend(body);
+        }
         // Só cachear respostas de sucesso — um 5xx transitório não deve ficar
         // "congelado" e ser servido como HIT pra todo mundo até o TTL expirar.
         if (res.statusCode >= 200 && res.statusCode < 300) {

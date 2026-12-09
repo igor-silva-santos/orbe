@@ -82,7 +82,7 @@ export const realApi = {
   getSerieFilters: orbeNerdApi.getSerieFilters,
 
   // Animes
-  getAnimes: async (params: { filtro?: string; genero?: string; page?: number; limit?: number; ano?: string; formato?: string; fonte?: string; status?: string; temporada?: string; dublado?: string; estacao?: string }): Promise<{ results: Anime[]; total_pages: number; total_results: number }> => {
+  getAnimes: async (params: { filtro?: string; genero?: string; page?: number; limit?: number; ano?: string; formato?: string; fonte?: string; status?: string; temporada?: string; dublado?: string; estacao?: string }): Promise<{ results: Anime[]; total_pages: number; total_results: number; verificando?: boolean }> => {
     try {
       const response = await orbeNerdApi.getAnimes(params);
       
@@ -94,7 +94,8 @@ export const realApi = {
       return {
         results: mappedResults,
         total_pages: Math.ceil(response.total / limit),
-        total_results: response.total
+        total_results: response.total,
+        verificando: response.verificando === true,
       };
     } catch (error) {
       console.error('Erro ao buscar animes:', error);

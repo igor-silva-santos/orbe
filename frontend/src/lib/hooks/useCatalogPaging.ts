@@ -5,7 +5,15 @@ import { useOrbeDataRefresh } from '@/lib/hooks/useOrbeDataRefresh';
 
 export const CATALOG_PAGE_SIZE = 48;
 
-type PageResponse<T> = { results: T[]; total_results: number };
+type PageResponse<T> = {
+  results: T[];
+  total_results: number;
+  /** A API ainda está conferindo dublagens: lista vazia pode ser só questão de tempo. */
+  verificando?: boolean;
+};
+
+const VERIFY_POLL_MS = 20_000;
+const VERIFY_POLL_MAX = 12;
 
 type Options<T> = {
   initialItems: T[];
@@ -29,6 +37,7 @@ export function useCatalogPaging<T extends { id: number | string }>({
   const [page, setPage] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [verifying, setVerifying] = useState(false);
   const requestIdRef = useRef(0);
   const skipInitialFetch = useRef(true);
 
@@ -40,6 +49,7 @@ export function useCatalogPaging<T extends { id: number | string }>({
       if (requestId !== requestIdRef.current) return;
       setItems(response.results);
       setTotal(response.total_results);
+      setVerifying(response.verificando === true);
       setPage(1);
     } catch (error) {
       console.error('Erro ao carregar lista:', error);
@@ -79,5 +89,28 @@ export function useCatalogPaging<T extends { id: number | string }>({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- só o primeiro render usa os valores iniciais
   }, [reload]);
 
-  return { items, total, isLoading, isLoadingMore, loadMore, reload };
+  // Enquanto a API confere as dublagens e a lista está vazia, volta a perguntar de tempos em tempos.
+  const pollCount = useRef(0);
+  const [pollTick, setPollTick] = useState(0);
+  useEffect(() => {
+    if (!verifying || items.length > 0 || isLoading) {
+      pollCount.current = 0;
+      return;
+    }
+    if (pollCount.current >= VERIFY_POLL_MAX) return;
+    const timer = setTimeout(() => {
+      pollCount.current += 1;
+      void fetchPage(1)
+        .then((response) => {
+          setItems(response.results);
+          setTotal(response.total_results);
+          setVerifying(response.verificando === true);
+        })
+        .catch(() => undefined)
+        .finally(() => setPollTick((tick) => tick + 1));
+    }, VERIFY_POLL_MS);
+    return () => clearTimeout(timer);
+  }, [verifying, items.length, isLoading, fetchPage, pollTick]);
+
+  return { items, total, isLoading, isLoadingMore, verifying, loadMore, reload };
 }

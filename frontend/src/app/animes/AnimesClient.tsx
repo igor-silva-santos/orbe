@@ -72,7 +72,7 @@ export default function AnimesClient({ initialData }: AnimesClientProps) {
     [view, genre, season, year, format, source, progress, seasonLocked],
   );
 
-  const { items: animes, total, isLoading, isLoadingMore, loadMore } = useCatalogPaging<Anime>({
+  const { items: animes, total, isLoading, isLoadingMore, verifying, loadMore } = useCatalogPaging<Anime>({
     initialItems: initialData.results,
     initialTotal: initialData.total,
     fetchPage,
@@ -161,7 +161,9 @@ export default function AnimesClient({ initialData }: AnimesClientProps) {
       ) : (
         <EmptyResults title="Nenhum anime encontrado" onClear={activeCount > 0 ? clearFilters : undefined}>
           {animeViewNeedsDub(view)
-            ? 'Ainda não há animes dublados confirmados com esses filtros. A conferência de dublagens roda sozinha em lotes; tente de novo mais tarde ou afrouxe os filtros.'
+            ? verifying
+              ? 'Estamos conferindo as dublagens agora. Esta lista se atualiza sozinha conforme os animes dublados forem confirmados.'
+              : 'Ainda não há animes dublados confirmados com esses filtros. A conferência de dublagens roda sozinha em lotes; tente de novo mais tarde ou afrouxe os filtros.'
             : 'Tente ajustar os filtros para encontrar mais resultados.'}
         </EmptyResults>
       )}
