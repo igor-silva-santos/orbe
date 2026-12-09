@@ -1,3 +1,9 @@
+/**
+ * Entra na query da listagem para a CDN não reaproveitar um JSON antigo.
+ * Suba quando o selo de dublagem (ou outro campo do card) mudar de significado.
+ */
+export const ANIME_CATALOG_CACHE_REV = '6';
+
 export type AnimeViewMode = 'todos' | 'simulcast' | 'simulcast_dublado' | 'dublados_outras';
 
 export type AnimeViewParams = {

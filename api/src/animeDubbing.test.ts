@@ -5,6 +5,7 @@ import {
   flattenEdgeVoiceActors,
   isPortugueseVoiceActorLanguage,
   normalizeVoiceActorLanguage,
+  ptBrAliasUntrusted,
 } from './animeDubbing';
 
 test('normaliza idioma da AniList em qualquer caixa', () => {
@@ -35,6 +36,35 @@ test('aceita o formato antigo com `language` no dublador (texto corrido ou enum)
   assert.equal(edgesHavePtBrDub([{ voiceActors: [{ id: 1, language: 'Portuguese' }] }]), true);
   assert.equal(edgesHavePtBrDub([{ voiceActors: [{ id: 1, language: 'PORTUGUESE' }] }]), true);
   assert.equal(edgesHavePtBrDub([{ voiceActors: [{ id: 1, language: 'Japanese' }] }]), false);
+});
+
+test('languageV2 japonês no alias de português não conta como dublagem', () => {
+  const edges = [{
+    voiceActorsJapanese: [{ id: 1, languageV2: 'Japanese' }],
+    voiceActorsPtBr: [{ id: 1, languageV2: 'Japanese' }],
+  }];
+  assert.equal(edgesHavePtBrDub(edges), false);
+  assert.equal(ptBrAliasUntrusted(edges), true);
+});
+
+test('languageV2 Portuguese no alias conta como dublagem e o alias é confiável', () => {
+  const edges = [{
+    voiceActorsJapanese: [{ id: 1, languageV2: 'Japanese' }],
+    voiceActorsPtBr: [{ id: 2, languageV2: 'Portuguese' }],
+  }];
+  assert.equal(edgesHavePtBrDub(edges), true);
+  assert.equal(ptBrAliasUntrusted(edges), false);
+});
+
+test('alias de português ausente ou só com lista vazia', () => {
+  assert.equal(ptBrAliasUntrusted([{ voiceActorsJapanese: [{ id: 1 }], voiceActorsPtBr: null }]), true);
+  assert.equal(ptBrAliasUntrusted([{ voiceActorsPtBr: [] }]), false);
+  assert.equal(ptBrAliasUntrusted(undefined), true);
+});
+
+test('consulta sem alias usa languageV2', () => {
+  assert.equal(edgesHavePtBrDub([{ voiceActors: [{ id: 9, languageV2: 'Portuguese' }] }]), true);
+  assert.equal(edgesHavePtBrDub([{ voiceActors: [{ id: 9, languageV2: 'Japanese' }] }]), false);
 });
 
 test('flatten marca idioma, ignora nulos e remove duplicados', () => {

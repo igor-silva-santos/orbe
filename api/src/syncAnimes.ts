@@ -13,6 +13,8 @@ import {
   ANILIST_EDGE_VOICE_ACTORS_FIELDS,
   edgesHavePtBrDub,
   flattenEdgeVoiceActors,
+  isPortugueseVoiceActorLanguage,
+  ptBrAliasUntrusted,
 } from './animeDubbing';
 import { scanAniListForPtBrDub } from './animeDubbingVerify';
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
@@ -315,11 +317,18 @@ async function processAnimeBatch(
                 dublagemPtBr: edgesHavePtBrDub(anime.characters?.edges),
             };
 
-            // Os 25 personagens mais relevantes nem sempre trazem o crédito da dublagem.
-            // Antes de dar o anime como legendado, olha as próximas páginas de personagens.
-            if (!scalarData.dublagemPtBr && anime.characters?.pageInfo?.hasNextPage) {
+            // O alias de português na consulta grande às vezes volta vazio ou repete o
+            // elenco japonês. Nesse caso a página 1 (elenco principal, onde está a
+            // dublagem de simulcast) precisa ser conferida de novo, sem alias.
+            // Se o alias veio confiável e vazio, só as páginas seguintes entram.
+            const aliasUntrusted = ptBrAliasUntrusted(anime.characters?.edges);
+            if (!scalarData.dublagemPtBr && (aliasUntrusted || anime.characters?.pageInfo?.hasNextPage)) {
                 try {
-                    scalarData.dublagemPtBr = await scanAniListForPtBrDub(id, { startPage: 2, maxPages: 3, pauseMs: 700 });
+                    scalarData.dublagemPtBr = await scanAniListForPtBrDub(id, {
+                        startPage: aliasUntrusted ? 1 : 2,
+                        maxPages: aliasUntrusted ? 2 : 3,
+                        pauseMs: 700,
+                    });
                 } catch (error: any) {
                     logger.warn(`Segunda verificação de dublagem falhou para o anime [${id}]: ${error?.message ?? error}`);
                 }
@@ -428,19 +437,24 @@ async function processAnimeBatch(
                     }));
                 }
 
+                const portugueseDubberIds = new Set<number>();
                 for (const edge of anime.characters.edges) {
                     const personagem = await prismaUpdateWithRetry(() => prisma.personagem.upsert({
                         where: { anilistId: edge.node.id },
-                        update: { name: edge.node.name.full, image: edge.node.image.large },
-                        create: { anilistId: edge.node.id, name: edge.node.name.full, image: edge.node.image.large },
+                        update: { name: edge.node.name.full, image: edge.node.image?.large ?? null },
+                        create: { anilistId: edge.node.id, name: edge.node.name.full, image: edge.node.image?.large ?? null },
                     }));
 
                     const allVoiceActors = flattenEdgeVoiceActors(edge);
-                    const voiceActorsJapanese = allVoiceActors.filter((va: any) => va.language === 'JAPANESE');
-                    const voiceActorsBrazilian = allVoiceActors.filter((va: any) => va.language === 'PORTUGUESE');
+                    const voiceActorsJapanese = allVoiceActors.filter((va) => va.language === 'JAPANESE');
+                    const voiceActorsBrazilian = allVoiceActors.filter((va) => isPortugueseVoiceActorLanguage(va.language));
+                    voiceActorsBrazilian.forEach((va) => portugueseDubberIds.add(va.id));
 
-                    const combinedVAs = [...voiceActorsJapanese, ...voiceActorsBrazilian];
-                    const uniqueVAs = Array.from(new Map(combinedVAs.map(va => [va.id, va])).values());
+                    // Chave só por id: o japonês vem primeiro. Quem também apareceu como
+                    // português (alias repetido) precisa manter o idioma português.
+                    const uniqueVAs = Array.from(
+                        new Map([...voiceActorsJapanese, ...voiceActorsBrazilian].map((va) => [va.id, va])).values(),
+                    );
 
                     await prismaUpdateWithRetry(() => prisma.animeCharacter.create({
                         data: {
@@ -448,14 +462,14 @@ async function processAnimeBatch(
                             anime: { connect: { anilistId: id } },
                             character: { connect: { id: personagem.id } },
                             voiceActors: {
-                                create: uniqueVAs.map((va: any) => ({
+                                create: uniqueVAs.map((va) => ({
                                     dublador: {
                                         connectOrCreate: {
                                             where: { anilistId: va.id },
                                             create: {
                                                 anilistId: va.id,
-                                                name: va.name.full,
-                                                image: va.image.large,
+                                                name: va.name.full || '',
+                                                image: va.image?.large ?? null,
                                                 language: va.language,
                                             },
                                         },
@@ -463,6 +477,16 @@ async function processAnimeBatch(
                                 })),
                             },
                         },
+                    }));
+                }
+
+                // connectOrCreate não atualiza o idioma de um dublador que já existia
+                // (muitas vezes gravado como japonês). Sem isso a coluna e a relação
+                // continuam dizendo que o anime é só legendado.
+                if (portugueseDubberIds.size > 0) {
+                    await prismaUpdateWithRetry(() => prisma.dublador.updateMany({
+                        where: { anilistId: { in: [...portugueseDubberIds] } },
+                        data: { language: 'PORTUGUESE' },
                     }));
                 }
             }

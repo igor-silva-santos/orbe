@@ -1,7 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { anilistApi, prisma } from './clients';
 import { logger } from './logger';
-import { ANILIST_EDGE_VOICE_ACTORS_FIELDS, edgesHavePtBrDub, ptBrDubRelationWhere } from './animeDubbing';
+import { ANILIST_PT_BR_ONLY_VOICE_ACTORS_FIELDS, edgesHavePtBrDub, ptBrDubRelationWhere } from './animeDubbing';
 import { getCurrentAnimeSeason } from './animeSeason';
 import { dubVerificationBatchSize } from './renderEgressConfig';
 import { getCacheInvalidationPatterns, invalidateCacheByPatterns } from './cacheInvalidation';
@@ -20,7 +20,7 @@ const DEEP_SCAN_QUERY = `
       characters(page: $page, perPage: $perPage, sort: [ROLE, RELEVANCE]) {
         pageInfo { hasNextPage }
         edges {
-          ${ANILIST_EDGE_VOICE_ACTORS_FIELDS}
+          ${ANILIST_PT_BR_ONLY_VOICE_ACTORS_FIELDS}
         }
       }
     }

@@ -21,7 +21,7 @@ import {
 import { endSyncRunProgress, startSyncRunProgress } from './syncProgress';
 import { invalidateCacheByPatterns } from './cacheInvalidation';
 import { broadcast } from './websocket';
-import { shouldSkipDetetiveInFullSync } from './renderEgressConfig';
+import { dubVerificationBatchSize, shouldSkipDetetiveInFullSync } from './renderEgressConfig';
 
 export type FullSyncParams = {
   startDate: string;
@@ -145,7 +145,15 @@ export async function executeFullSync(prisma: PrismaClient, params: FullSyncPara
       }
       await markPhaseComplete(prisma, 'animes');
     } else {
-      logger.info('⏭️ Fase animes já concluída (checkpoint). Pulando.');
+      // O catálogo já foi gravado, mas a dublagem PT-BR entra depois (ou o alias da
+      // AniList veio vazio naquela rodada). Sem esta passagem o simulcast continua
+      // legendado até o cron, mesmo com o elenco dublado na AniList.
+      logger.info('⏭️ Fase animes já concluída (checkpoint). Conferindo dublagem da temporada atual.');
+      try {
+        await verifyAnimeDubbing({ scope: 'recent', limit: dubVerificationBatchSize() });
+      } catch (error) {
+        logger.warn(`Verificação de dublagem PT-BR não concluída: ${error}`);
+      }
     }
 
     if (!phaseDone(completed, 'jogos')) {

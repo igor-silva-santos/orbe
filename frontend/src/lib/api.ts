@@ -2,6 +2,7 @@ import type { Filme, Serie, Anime, Jogo, EventoResumo } from '@/types';
 import { normalizeHomeLayout, type HomeCarouselId } from './home-layout';
 import type { DealsOverview, DealsGratisResponse, DealsPromocoesResponse } from '@/types/deals';
 import { API_BASE } from './apiBase';
+import { ANIME_CATALOG_CACHE_REV } from './anime-view';
 import { clearBrowserSession } from './session';
 
 const API_BASE_URL = API_BASE;
@@ -207,7 +208,7 @@ export const orbeNerdApi = {
 
   // Animes
   getAnimes: async (params?: { page?: number; limit?: number; filtro?: string; genero?: string; ano?: string; formato?: string; fonte?: string; status?: string; temporada?: string; dublado?: string; estacao?: string }) => {
-    return apiClient.get('/animes', params);
+    return apiClient.get('/animes', { ...params, rev: ANIME_CATALOG_CACHE_REV });
   },
 
   getAnimeDetails: async (id: number) => {
