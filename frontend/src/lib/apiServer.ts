@@ -1,4 +1,5 @@
 import type { Midia, Anime, Filme, Serie, Jogo } from '@/types';
+import { ANIME_CATALOG_CACHE_REV } from './anime-view';
 
 export interface HomepageData {
   filmes: Midia[];
@@ -148,7 +149,7 @@ export async function fetchSeriesPageData(): Promise<SeriesPageData> {
 
 export async function fetchAnimesPageData(): Promise<AnimesPageData> {
   const [list, filters] = await Promise.all([
-    serverFetch<MediaListResponse<Anime>>('/animes'),
+    serverFetch<MediaListResponse<Anime>>(`/animes?rev=${ANIME_CATALOG_CACHE_REV}`),
     serverFetch<AnimeFilters>('/animes/filtros'),
   ]);
   return {

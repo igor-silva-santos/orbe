@@ -35,7 +35,9 @@ const router = Router();
 const blockedTags = ["Hentai", "Ecchi", "Yaoi", "Yuri", "Adult"];
 
 // Rota para Animes
-router.get('/animes', cacheMiddleware(TWELVE_HOURS), async (req, res) => {
+// Redis segue em 12h (e é invalidado no sync). A CDN em 2 min: o selo de dublagem
+// mudava no banco e o edge continuava servindo "Legendado" por meio dia.
+router.get('/animes', cacheMiddleware(TWELVE_HOURS, { cdnMaxAge: 120 }), async (req, res) => {
   const { filtro, genero, ano, formato, fonte, status, safeSearch, includeAdult, temporada, dublado, estacao } = req.query;
   const { page, limit, skip } = parsePagination(req.query as { page?: string; limit?: string });
   try {

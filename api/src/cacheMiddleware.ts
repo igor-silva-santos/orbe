@@ -28,7 +28,16 @@ end
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 
-const cacheMiddleware = (duration: number) => async (req: Request, res: Response, next: NextFunction) => {
+type CacheMiddlewareOptions = {
+  /**
+   * TTL na CDN (`s-maxage` e `stale-while-revalidate`), em segundos.
+   * O Redis continua com `duration`. Use um valor curto quando o payload muda
+   * depois do sync (selo de dublagem) e a invalidação do Redis não alcança a CDN.
+   */
+  cdnMaxAge?: number;
+};
+
+const cacheMiddleware = (duration: number, options: CacheMiddlewareOptions = {}) => async (req: Request, res: Response, next: NextFunction) => {
   // Este middleware e generico e hoje so e usado em rotas GET publicas e nao
   // personalizadas (catalogo de midia) — a chave de cache abaixo nao tem nenhuma
   // dimensao de usuario. Se algum dia ele for aplicado numa rota autenticada, cachear
@@ -60,7 +69,8 @@ const cacheMiddleware = (duration: number) => async (req: Request, res: Response
    * GETs públicos e não-personalizados (catálogo de mídia), então `public` é seguro mesmo
    * quando o cliente manda `Authorization` (usuário logado vê o mesmo conteúdo).
    */
-  const cacheControlHeader = `public, max-age=60, s-maxage=${duration}, stale-while-revalidate=${duration}`;
+  const cdnMaxAge = options.cdnMaxAge ?? duration;
+  const cacheControlHeader = `public, max-age=60, s-maxage=${cdnMaxAge}, stale-while-revalidate=${cdnMaxAge}`;
 
   const redisClient = getRedisClient();
   if (!redisClient) {
